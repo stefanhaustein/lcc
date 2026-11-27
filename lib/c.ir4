@@ -1,6 +1,8 @@
 require "stdio.ir4"
-require "mem.ir4"
+require "memory.ir4"
+require "heap.ir4"
 require "math.ir4"
+require "system.ir4"
 
 var __c_pa :a
 var __c_pb :a
@@ -11,6 +13,10 @@ end
 
 fn __c_putchar ( c :i -> :i )
   c dup xemit
+end
+
+fn __c_getchar ( -> :i )
+  xkey
 end
 
 fn puts ( s :a -> :i )
@@ -66,16 +72,24 @@ fn __c_memcpy ( dst :a src :a len :i -> :a )
 end
 
 fn memset ( dst :a val :i len :i -> :a )
-  dst len val fillchar
+  dst len val memfill
   dst
 end
 
 fn malloc ( bytes :i -> :a )
-  bytes heap_alloc
+  bytes heapalloc
 end
 
 fn free ( p :a )
-  p heap_free
+  p heapfree
+end
+
+fn __c_exit ( code :i )
+  code sysexit
+end
+
+fn __c_abs ( n :i -> :i )
+  n 0 < if 0 n - else n then
 end
 
 fn __c_puthex_u ( n :i upper :i )

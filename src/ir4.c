@@ -750,6 +750,7 @@ static void I(progbeg)(int argc, char *argv[]) {
 	if (!prog_started) {
 		prog_started = 1;
 		print("require \"c.ir4\"\n");
+		print("require \"libc%d.ir4\"\n", word_bytes * 8);
 	}
 }
 
