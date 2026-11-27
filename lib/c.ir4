@@ -3,6 +3,7 @@ require "memory.ir4"
 require "heap.ir4"
 require "math.ir4"
 require "system.ir4"
+require "file.ir4"
 
 var __c_pa :a
 var __c_pb :a
@@ -25,7 +26,7 @@ fn puts ( s :a -> :i )
   0
 end
 
-fn strlen ( s :a -> :i )
+fn __c_strlen ( s :a -> :i )
   var n :i
   0 -> n
   begin
@@ -90,6 +91,46 @@ end
 
 fn __c_abs ( n :i -> :i )
   n 0 < if 0 n - else n then
+end
+
+fn __c_fsopen ( path :a len :i mode :i -> :i )
+  path len mode fsopen
+end
+
+fn __c_fsclose ( fd :i -> :i )
+  fd fsclose
+end
+
+fn __c_fsread ( fd :i buf :a len :i -> :i )
+  fd buf len fsread
+end
+
+fn __c_fswrite ( fd :i buf :a len :i -> :i )
+  fd buf len fswrite
+end
+
+fn __c_fsseek ( fd :i pos :i -> :i )
+  fd pos fsseek
+end
+
+fn __c_fspos ( fd :i -> :i )
+  fd fspos
+end
+
+fn __c_fssize ( fd :i -> :i )
+  fd fssize
+end
+
+fn __c_fsflush ( fd :i -> :i )
+  fd fsflush
+end
+
+fn __c_fsdelete ( path :a len :i -> :i )
+  path len fsdelete
+end
+
+fn __c_fsrename ( oldp :a oldlen :i newp :a newlen :i -> :i )
+  oldp oldlen newp newlen fsrename
 end
 
 fn __c_puthex_u ( n :i upper :i )

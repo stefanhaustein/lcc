@@ -18,6 +18,7 @@ extern void free(void *p);
 
 extern void __c_exit(int status);
 #define exit(c) __c_exit(c)
+extern void abort(void);
 
 extern int __c_abs(int n);
 #define abs(n) __c_abs(n)

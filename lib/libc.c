@@ -23,11 +23,15 @@
  *     (const unsigned char *) arithmetic in bsearch instead of (int) casts.
  */
 
+#include <assert.h>
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>
+#include <stdarg.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 int errno = 0;
 
@@ -451,4 +455,705 @@ void *bsearch(const void *key, const void *base, size_t n, size_t size,
     }
 
     return (void *)(found ? (b + (size_t)first * size) : 0);
+}
+
+/* --- assert.h & time.h -------------------------------------------------- */
+
+void abort(void) {
+    exit(1);
+}
+
+void __c_assert_fail(const char *expr, const char *file, int line) {
+    fprintf(stderr, "Assertion failed: %s, file %s, line %d\n", expr, file, line);
+    abort();
+}
+
+clock_t clock(void) {
+    return (clock_t)0;
+}
+
+time_t time(time_t *t) {
+    if (t != NULL) {
+        *t = (time_t)-1;
+    }
+    return (time_t)-1;
+}
+
+/* --- stdio.h (FILE * streams & formatted I/O) --------------------------- */
+
+extern int __c_fsopen(const char *path, int len, int mode);
+extern int __c_fsclose(int fd);
+extern int __c_fsread(int fd, void *buf, int len);
+extern int __c_fswrite(int fd, const void *buf, int len);
+extern int __c_fsseek(int fd, int pos);
+extern int __c_fspos(int fd);
+extern int __c_fssize(int fd);
+extern int __c_fsflush(int fd);
+extern int __c_fsdelete(const char *path, int len);
+extern int __c_fsrename(const char *oldp, int oldlen, const char *newp, int newlen);
+
+#define _F_OPEN  1
+#define _F_READ  2
+#define _F_WRITE 4
+#define _F_TTY   8
+
+#define _FSMODE_READ      0
+#define _FSMODE_WRITE     1
+#define _FSMODE_APPEND    2
+#define _FSMODE_READWRITE 3
+
+FILE __c_iob[3] = {
+    { -1, _F_OPEN | _F_READ  | _F_TTY, 0, 0, EOF },
+    { -2, _F_OPEN | _F_WRITE | _F_TTY, 0, 0, EOF },
+    { -3, _F_OPEN | _F_WRITE | _F_TTY, 0, 0, EOF }
+};
+
+static FILE __c_files[FOPEN_MAX];
+
+static FILE *__c_alloc_file(void) {
+    int i;
+    for (i = 0; i < FOPEN_MAX; i++) {
+        if ((__c_files[i].flags & _F_OPEN) == 0) {
+            return &__c_files[i];
+        }
+    }
+    return NULL;
+}
+
+static int __c_parse_mode(const char *mode, int *flags_out) {
+    int plus = 0;
+    const char *p;
+    int flags = 0;
+    int fsmode;
+
+    if (mode == NULL || *mode == '\0') {
+        return -1;
+    }
+    for (p = mode + 1; *p != '\0'; p++) {
+        if (*p == '+') {
+            plus = 1;
+        }
+    }
+    if (*mode == 'r') {
+        flags = plus ? (_F_READ | _F_WRITE) : _F_READ;
+        fsmode = plus ? _FSMODE_READWRITE : _FSMODE_READ;
+    } else if (*mode == 'w') {
+        flags = plus ? (_F_READ | _F_WRITE) : _F_WRITE;
+        fsmode = _FSMODE_WRITE;
+    } else if (*mode == 'a') {
+        flags = plus ? (_F_READ | _F_WRITE) : _F_WRITE;
+        fsmode = _FSMODE_APPEND;
+    } else {
+        return -1;
+    }
+    *flags_out = flags;
+    return fsmode;
+}
+
+FILE *__c_fopen(const char *path, const char *mode) {
+    int flags = 0;
+    int fsmode;
+    int fd;
+    FILE *fp;
+
+    if (path == NULL) {
+        errno = EINVAL;
+        return NULL;
+    }
+    fsmode = __c_parse_mode(mode, &flags);
+    if (fsmode < 0) {
+        errno = EINVAL;
+        return NULL;
+    }
+    fp = __c_alloc_file();
+    if (fp == NULL) {
+        errno = ENOMEM;
+        return NULL;
+    }
+    fd = __c_fsopen(path, (int)strlen(path), fsmode);
+    if (fd < 0) {
+        errno = ENOENT;
+        return NULL;
+    }
+    fp->fd = fd;
+    fp->flags = _F_OPEN | flags;
+    fp->eof = 0;
+    fp->err = 0;
+    fp->unget = EOF;
+    return fp;
+}
+
+int __c_fclose(FILE *fp) {
+    int rc = 0;
+    if (fp == NULL || (fp->flags & _F_OPEN) == 0) {
+        return EOF;
+    }
+    if ((fp->flags & _F_TTY) == 0) {
+        rc = __c_fsclose(fp->fd);
+        fp->flags = 0;
+        fp->fd = -1;
+    }
+    return rc < 0 ? EOF : 0;
+}
+
+FILE *__c_freopen(const char *path, const char *mode, FILE *fp) {
+    FILE *nfp;
+    if (fp == NULL) {
+        return NULL;
+    }
+    if ((fp->flags & _F_TTY) == 0 && (fp->flags & _F_OPEN) != 0) {
+        __c_fclose(fp);
+    }
+    if (path == NULL) {
+        return fp;
+    }
+    nfp = __c_fopen(path, mode);
+    if (nfp == NULL) {
+        return NULL;
+    }
+    memcpy(fp, nfp, sizeof(FILE));
+    nfp->flags = 0;
+    nfp->fd = -1;
+    return fp;
+}
+
+int __c_fflush(FILE *fp) {
+    if (fp == NULL) {
+        int i;
+        int rc = 0;
+        for (i = 0; i < FOPEN_MAX; i++) {
+            if ((__c_files[i].flags & (_F_OPEN | _F_WRITE)) == (_F_OPEN | _F_WRITE)) {
+                if (__c_fsflush(__c_files[i].fd) < 0) {
+                    __c_files[i].err = 1;
+                    rc = EOF;
+                }
+            }
+        }
+        return rc;
+    }
+    if ((fp->flags & _F_TTY) != 0) {
+        return 0;
+    }
+    if (__c_fsflush(fp->fd) < 0) {
+        fp->err = 1;
+        return EOF;
+    }
+    return 0;
+}
+
+int fgetc(FILE *fp) {
+    unsigned char ch;
+    int n;
+
+    if (fp == NULL || (fp->flags & _F_READ) == 0) {
+        return EOF;
+    }
+    if (fp->unget != EOF) {
+        int c = fp->unget;
+        fp->unget = EOF;
+        return c;
+    }
+    if ((fp->flags & _F_TTY) != 0) {
+        return __c_getchar();
+    }
+    n = __c_fsread(fp->fd, &ch, 1);
+    if (n < 0) {
+        fp->err = 1;
+        return EOF;
+    }
+    if (n == 0) {
+        fp->eof = 1;
+        return EOF;
+    }
+    return (int)ch;
+}
+
+int ungetc(int c, FILE *fp) {
+    if (fp == NULL || c == EOF || fp->unget != EOF) {
+        return EOF;
+    }
+    fp->unget = (unsigned char)c;
+    fp->eof = 0;
+    return fp->unget;
+}
+
+char *fgets(char *s, int n, FILE *fp) {
+    int i = 0;
+    int c;
+
+    if (s == NULL || n <= 0 || fp == NULL) {
+        return NULL;
+    }
+    while (i < n - 1) {
+        c = fgetc(fp);
+        if (c == EOF) {
+            if (i == 0) {
+                return NULL;
+            }
+            break;
+        }
+        s[i++] = (char)c;
+        if (c == '\n') {
+            break;
+        }
+    }
+    s[i] = '\0';
+    return s;
+}
+
+int fputc(int c, FILE *fp) {
+    unsigned char ch = (unsigned char)c;
+
+    if (fp == NULL || (fp->flags & _F_WRITE) == 0) {
+        return EOF;
+    }
+    if ((fp->flags & _F_TTY) != 0) {
+        __c_putchar((int)ch);
+        return (int)ch;
+    }
+    if (__c_fswrite(fp->fd, &ch, 1) != 1) {
+        fp->err = 1;
+        return EOF;
+    }
+    return (int)ch;
+}
+
+int fputs(const char *s, FILE *fp) {
+    size_t len;
+    if (s == NULL || fp == NULL) {
+        return EOF;
+    }
+    len = strlen(s);
+    if ((fp->flags & _F_TTY) != 0) {
+        while (*s != '\0') {
+            __c_putchar((unsigned char)*s++);
+        }
+        return 0;
+    }
+    return __c_fwrite(s, 1, len, fp) == len ? 0 : EOF;
+}
+
+size_t __c_fread(void *ptr, size_t size, size_t nmemb, FILE *fp) {
+    size_t total;
+    size_t done = 0;
+    unsigned char *dst = (unsigned char *)ptr;
+
+    if (ptr == NULL || fp == NULL || size == 0 || nmemb == 0) {
+        return 0;
+    }
+    if ((fp->flags & _F_READ) == 0) {
+        fp->err = 1;
+        return 0;
+    }
+    total = size * nmemb;
+    if (fp->unget != EOF && total > 0) {
+        *dst++ = (unsigned char)fp->unget;
+        fp->unget = EOF;
+        done = 1;
+    }
+    if ((fp->flags & _F_TTY) != 0) {
+        while (done < total) {
+            int c = __c_getchar();
+            if (c == EOF) {
+                fp->eof = 1;
+                break;
+            }
+            *dst++ = (unsigned char)c;
+            done++;
+        }
+        return done / size;
+    }
+    while (done < total) {
+        size_t rem = total - done;
+        int chunk = rem > 16384U ? 16384 : (int)rem;
+        int n = __c_fsread(fp->fd, dst, chunk);
+        if (n < 0) {
+            fp->err = 1;
+            break;
+        }
+        if (n == 0) {
+            fp->eof = 1;
+            break;
+        }
+        dst += n;
+        done += (size_t)n;
+    }
+    return done / size;
+}
+
+size_t __c_fwrite(const void *ptr, size_t size, size_t nmemb, FILE *fp) {
+    size_t total;
+    size_t done = 0;
+    const unsigned char *src = (const unsigned char *)ptr;
+
+    if (ptr == NULL || fp == NULL || size == 0 || nmemb == 0) {
+        return 0;
+    }
+    if ((fp->flags & _F_WRITE) == 0) {
+        fp->err = 1;
+        return 0;
+    }
+    total = size * nmemb;
+    if ((fp->flags & _F_TTY) != 0) {
+        while (done < total) {
+            __c_putchar((int)src[done++]);
+        }
+        return nmemb;
+    }
+    while (done < total) {
+        size_t rem = total - done;
+        int chunk = rem > 16384U ? 16384 : (int)rem;
+        int n = __c_fswrite(fp->fd, src, chunk);
+        if (n <= 0) {
+            fp->err = 1;
+            break;
+        }
+        src += n;
+        done += (size_t)n;
+    }
+    return done / size;
+}
+
+int __c_fseek(FILE *fp, long offset, int whence) {
+    long target;
+
+    if (fp == NULL || (fp->flags & _F_TTY) != 0 || (fp->flags & _F_OPEN) == 0) {
+        return -1;
+    }
+    if (whence == SEEK_SET) {
+        target = offset;
+    } else if (whence == SEEK_CUR) {
+        int cur = __c_fspos(fp->fd);
+        if (cur < 0) {
+            return -1;
+        }
+        target = (long)cur + offset;
+        if (fp->unget != EOF) {
+            target -= 1;
+        }
+    } else if (whence == SEEK_END) {
+        int endp = __c_fssize(fp->fd);
+        if (endp < 0) {
+            return -1;
+        }
+        target = (long)endp + offset;
+    } else {
+        errno = EINVAL;
+        return -1;
+    }
+    if (target < 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (__c_fsseek(fp->fd, (int)target) < 0) {
+        fp->err = 1;
+        return -1;
+    }
+    fp->unget = EOF;
+    fp->eof = 0;
+    return 0;
+}
+
+long __c_ftell(FILE *fp) {
+    int pos;
+    if (fp == NULL || (fp->flags & _F_TTY) != 0 || (fp->flags & _F_OPEN) == 0) {
+        return -1L;
+    }
+    pos = __c_fspos(fp->fd);
+    if (pos < 0) {
+        return -1L;
+    }
+    if (fp->unget != EOF && pos > 0) {
+        pos -= 1;
+    }
+    return (long)pos;
+}
+
+void rewind(FILE *fp) {
+    if (fp != NULL) {
+        __c_fseek(fp, 0L, SEEK_SET);
+        fp->err = 0;
+    }
+}
+
+int feof(FILE *fp) {
+    return fp != NULL ? fp->eof : 0;
+}
+
+int ferror(FILE *fp) {
+    return fp != NULL ? fp->err : 0;
+}
+
+void clearerr(FILE *fp) {
+    if (fp != NULL) {
+        fp->eof = 0;
+        fp->err = 0;
+    }
+}
+
+int __c_remove(const char *path) {
+    if (path == NULL) {
+        return -1;
+    }
+    return __c_fsdelete(path, (int)strlen(path));
+}
+
+int __c_rename(const char *oldpath, const char *newpath) {
+    if (oldpath == NULL || newpath == NULL) {
+        return -1;
+    }
+    return __c_fsrename(oldpath, (int)strlen(oldpath), newpath, (int)strlen(newpath));
+}
+
+void perror(const char *s) {
+    if (s != NULL && *s != '\0') {
+        fprintf(stderr, "%s: error %d\n", s, errno);
+    } else {
+        fprintf(stderr, "error %d\n", errno);
+    }
+}
+
+struct __c_fmt_ctx {
+    FILE *fp;
+    char *buf;
+    int count;
+};
+
+static void __c_fmt_emit_file(char c, void *raw) {
+    struct __c_fmt_ctx *ctx = (struct __c_fmt_ctx *)raw;
+    fputc((unsigned char)c, ctx->fp);
+    ctx->count++;
+}
+
+static void __c_fmt_emit_buf(char c, void *raw) {
+    struct __c_fmt_ctx *ctx = (struct __c_fmt_ctx *)raw;
+    ctx->buf[ctx->count++] = c;
+}
+
+static void __c_fmt_pad(void (*emit)(char, void *), void *ctx, char ch, int n) {
+    while (n-- > 0) {
+        emit(ch, ctx);
+    }
+}
+
+static int __c_fmt_uint(char *tmp, unsigned long val, int base, int upper) {
+    const char *digits = upper ? "0123456789ABCDEF" : "0123456789abcdef";
+    int n = 0;
+    if (val == 0) {
+        tmp[n++] = '0';
+        return n;
+    }
+    while (val != 0) {
+        tmp[n++] = digits[val % (unsigned long)base];
+        val /= (unsigned long)base;
+    }
+    return n;
+}
+
+static void __c_vformat(void (*emit)(char, void *), void *ctx, const char *fmt, va_list ap) {
+    char tmp[36];
+
+    while (*fmt != '\0') {
+        int left = 0;
+        int plus = 0;
+        int space = 0;
+        int zero = 0;
+        int width = 0;
+        int prec = -1;
+        int is_long = 0;
+        char spec;
+
+        if (*fmt != '%') {
+            emit(*fmt++, ctx);
+            continue;
+        }
+        fmt++;
+        if (*fmt == '%') {
+            emit('%', ctx);
+            fmt++;
+            continue;
+        }
+
+        while (*fmt == '-' || *fmt == '+' || *fmt == ' ' || *fmt == '0' || *fmt == '#') {
+            if (*fmt == '-') left = 1;
+            else if (*fmt == '+') plus = 1;
+            else if (*fmt == ' ') space = 1;
+            else if (*fmt == '0') zero = 1;
+            fmt++;
+        }
+        if (left) {
+            zero = 0;
+        }
+
+        if (*fmt == '*') {
+            width = va_arg(ap, int);
+            if (width < 0) {
+                left = 1;
+                width = -width;
+            }
+            fmt++;
+        } else {
+            while (isdigit((unsigned char)*fmt)) {
+                width = width * 10 + (*fmt - '0');
+                fmt++;
+            }
+        }
+
+        if (*fmt == '.') {
+            fmt++;
+            prec = 0;
+            if (*fmt == '*') {
+                prec = va_arg(ap, int);
+                if (prec < 0) prec = -1;
+                fmt++;
+            } else {
+                while (isdigit((unsigned char)*fmt)) {
+                    prec = prec * 10 + (*fmt - '0');
+                    fmt++;
+                }
+            }
+        }
+
+        if (*fmt == 'l') {
+            is_long = 1;
+            fmt++;
+        } else if (*fmt == 'h') {
+            fmt++;
+        }
+
+        spec = *fmt;
+        if (spec == '\0') {
+            break;
+        }
+        fmt++;
+
+        if (spec == 'c') {
+            char ch = (char)va_arg(ap, int);
+            if (!left && width > 1) __c_fmt_pad(emit, ctx, ' ', width - 1);
+            emit(ch, ctx);
+            if (left && width > 1) __c_fmt_pad(emit, ctx, ' ', width - 1);
+        } else if (spec == 's') {
+            const char *s = va_arg(ap, const char *);
+            int len = 0;
+            int i;
+            if (s == NULL) s = "(null)";
+            while (s[len] != '\0' && (prec < 0 || len < prec)) {
+                len++;
+            }
+            if (!left && width > len) __c_fmt_pad(emit, ctx, ' ', width - len);
+            for (i = 0; i < len; i++) {
+                emit(s[i], ctx);
+            }
+            if (left && width > len) __c_fmt_pad(emit, ctx, ' ', width - len);
+        } else if (spec == 'd' || spec == 'i' || spec == 'u' ||
+                   spec == 'x' || spec == 'X' || spec == 'o' || spec == 'p') {
+            unsigned long uval;
+            char sign = 0;
+            int base = 10;
+            int upper = (spec == 'X');
+            int len;
+            int zeros = 0;
+            int total;
+
+            if (spec == 'p') {
+                uval = (unsigned long)(size_t)va_arg(ap, void *);
+                base = 16;
+            } else if (spec == 'd' || spec == 'i') {
+                long sval = is_long ? va_arg(ap, long) : (long)va_arg(ap, int);
+                if (sval < 0) {
+                    sign = '-';
+                    uval = (unsigned long)(-sval);
+                } else {
+                    if (plus) sign = '+';
+                    else if (space) sign = ' ';
+                    uval = (unsigned long)sval;
+                }
+            } else {
+                uval = is_long ? va_arg(ap, unsigned long) : (unsigned long)va_arg(ap, unsigned int);
+                if (spec == 'x' || spec == 'X') base = 16;
+                else if (spec == 'o') base = 8;
+            }
+
+            if (uval == 0 && prec == 0) {
+                len = 0;
+            } else {
+                len = __c_fmt_uint(tmp, uval, base, upper);
+            }
+            if (prec > len) {
+                zeros = prec - len;
+            }
+            total = len + zeros + (sign ? 1 : 0) + (spec == 'p' ? 2 : 0);
+
+            if (!left && !zero && width > total) {
+                __c_fmt_pad(emit, ctx, ' ', width - total);
+            }
+            if (sign) {
+                emit(sign, ctx);
+            }
+            if (spec == 'p') {
+                emit('0', ctx);
+                emit('x', ctx);
+            }
+            if (!left && zero && prec < 0 && width > total) {
+                __c_fmt_pad(emit, ctx, '0', width - total);
+            }
+            __c_fmt_pad(emit, ctx, '0', zeros);
+            while (len-- > 0) {
+                emit(tmp[len], ctx);
+            }
+            if (left && width > total) {
+                __c_fmt_pad(emit, ctx, ' ', width - total);
+            }
+        } else {
+            emit('%', ctx);
+            emit(spec, ctx);
+        }
+    }
+}
+
+int vfprintf(FILE *fp, const char *fmt, va_list ap) {
+    struct __c_fmt_ctx ctx;
+    if (fp == NULL || fmt == NULL) {
+        return -1;
+    }
+    ctx.fp = fp;
+    ctx.buf = NULL;
+    ctx.count = 0;
+    __c_vformat(__c_fmt_emit_file, &ctx, fmt, ap);
+    return ctx.count;
+}
+
+int fprintf(FILE *fp, const char *fmt, ...) {
+    va_list ap;
+    int n;
+    va_start(ap, fmt);
+    n = vfprintf(fp, fmt, ap);
+    va_end(ap);
+    return n;
+}
+
+int vprintf(const char *fmt, va_list ap) {
+    return vfprintf(stdout, fmt, ap);
+}
+
+int vsprintf(char *buf, const char *fmt, va_list ap) {
+    struct __c_fmt_ctx ctx;
+    if (buf == NULL || fmt == NULL) {
+        return -1;
+    }
+    ctx.fp = NULL;
+    ctx.buf = buf;
+    ctx.count = 0;
+    __c_vformat(__c_fmt_emit_buf, &ctx, fmt, ap);
+    buf[ctx.count] = '\0';
+    return ctx.count;
+}
+
+int sprintf(char *buf, const char *fmt, ...) {
+    va_list ap;
+    int n;
+    va_start(ap, fmt);
+    n = vsprintf(buf, fmt, ap);
+    va_end(ap);
+    return n;
 }

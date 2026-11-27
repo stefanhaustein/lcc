@@ -17,7 +17,8 @@ extern void *memset(void *dst, int val, size_t len);
 extern int memcmp(const void *a, const void *b, size_t len);
 extern void *memchr(const void *s, int c, size_t n);
 
-extern size_t strlen(const char *s);
+extern size_t __c_strlen(const char *s);
+#define strlen(s) __c_strlen(s)
 extern int strcmp(const char *a, const char *b);
 extern int strncmp(const char *a, const char *b, size_t n);
 extern char *strcpy(char *dst, const char *src);
