@@ -9,6 +9,8 @@
 static char rcsid[] = "$Id$";
 
 static int word_bytes = 2;
+static int ptr_bytes = 2;
+static const char *tu_prefix = "";
 static int cur_seg = 0;
 static Symbol cur_global = NULL;
 static int in_data_block = 0;
@@ -72,7 +74,7 @@ static void ir4_printf(const char *fmt, ...) {
 }
 
 static StrBuf *seg_buf(void) {
-	if (cur_seg == LIT) return &lit_buf;
+	if (cur_seg == LIT && cur_global && cur_global->generated) return &lit_buf;
 	if (cur_seg == BSS) return &bss_buf;
 	return &data_buf;
 }
@@ -88,13 +90,13 @@ static void sb_flush(StrBuf *sb) {
 
 static const char *ir4_label(const char *s) {
 	if (!s) return "L0";
-	if (s[0] == '$') return stringf("L_%s", s + 1);
+	if (s[0] == '$') return stringf("L_%s%s", tu_prefix, s + 1);
 	return s;
 }
 
 static const char *ir4_symname(Symbol p) {
 	if (!p || !p->x.name) return "sym_0";
-	if (p->x.name[0] == '$') return stringf("L_%s", p->x.name + 1);
+	if (p->x.name[0] == '$') return stringf("L_%s%s", tu_prefix, p->x.name + 1);
 	return p->x.name;
 }
 
@@ -180,13 +182,17 @@ static void format_fn_sig(char *out, Symbol f, Symbol params[], Type *proto, int
 	if (params) {
 		for (i = 0; params[i]; i++)
 			pos += (size_t)sprintf(out + pos, " p%d %s", i, ir4_type_str(params[i]->type));
-	} else if (proto) {
-		for (i = 0; proto[i] && proto[i] != voidtype; i++)
-			pos += (size_t)sprintf(out + pos, " p%d %s", i, ir4_type_str(proto[i]));
+	} else {
+		if (isstruct(rty))
+			pos += (size_t)sprintf(out + pos, " p_ret :a");
+		if (proto) {
+			for (i = 0; proto[i] && proto[i] != voidtype; i++)
+				pos += (size_t)sprintf(out + pos, " p%d %s", i, ir4_type_str(proto[i]));
+		}
 	}
 	if (is_va)
 		pos += (size_t)sprintf(out + pos, " p_va :a");
-	if (rty != voidtype)
+	if (rty != voidtype && !isstruct(rty))
 		pos += (size_t)sprintf(out + pos, " -> %s", ir4_type_str(rty));
 	sprintf(out + pos, " )");
 }
@@ -293,9 +299,11 @@ static void I(defsymbol)(Symbol p) {
 		default: p->x.name = "0"; break;
 		}
 	} else if (p->scope >= LOCAL && p->sclass == STATIC) {
-		p->x.name = stringf("L_%d", genlabel(1));
+		p->x.name = stringf("L_%s%d", tu_prefix, genlabel(1));
 	} else if (p->scope == LABELS || p->generated) {
-		p->x.name = stringf("L_%s", p->name);
+		p->x.name = stringf("L_%s%s", tu_prefix, p->name);
+	} else if (p->scope == GLOBAL && p->sclass == STATIC) {
+		p->x.name = stringf("%s%s", tu_prefix, p->name);
 	} else {
 		p->x.name = p->name;
 	}
@@ -327,7 +335,10 @@ static void emit_node(Node p) {
 	switch (specific(op)) {
 	case ASGN+B:
 		emit_node(p->kids[0]);
-		emit_node(p->kids[1]);
+		if (generic(p->kids[1]->op) == INDIR)
+			emit_node(p->kids[1]->kids[0]);
+		else
+			emit_node(p->kids[1]);
 		ir4_printf(" %u memcpy", p->syms[0]->u.c.v.u);
 		return;
 	case RET+V:
@@ -439,7 +450,7 @@ static void emit_node(Node p) {
 			for (k = 0; k < icall_arg_cnt; k++) {
 				ir4_printf(" %s", icall_arg_types[k]);
 			}
-			if (ot != V) {
+			if (ot != V && ot != B) {
 				const char *rt = ":i";
 				if (ot == F) rt = ":f";
 				else if (ot == P) rt = ":a";
@@ -458,7 +469,8 @@ static void emit_node(Node p) {
 		}
 		return;
 	case RET:
-		emit_node(p->kids[0]);
+		if (ot != B)
+			emit_node(p->kids[0]);
 		ir4_printf(" return");
 		return;
 	case BCOM:
@@ -637,7 +649,7 @@ static void I(export)(Symbol p) {
 static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) {
 	int i;
 	Type rty = freturn(f->type);
-	int ret_void = (rty == voidtype);
+	int ret_void = (rty == voidtype || isstruct(rty));
 	int is_va = variadic(f->type);
 	int total_locals;
 
@@ -731,7 +743,8 @@ static void I(global)(Symbol p) {
 }
 
 static void I(import)(Symbol p) {
-	(void)p;
+	if (p && isfunc(p->type) && p->ref > 0)
+		emit_fwd_for(p);
 }
 
 static void I(local)(Symbol p) {
@@ -744,13 +757,24 @@ static void I(local)(Symbol p) {
 }
 
 static void I(progbeg)(int argc, char *argv[]) {
-	(void)argc;
-	(void)argv;
+	extern float density;
+	int i;
+	density = 2.0f;
+	for (i = 0; i < argc; i++) {
+		if (strncmp(argv[i], "-prefix=", 8) == 0) {
+			tu_prefix = argv[i] + 8;
+		}
+	}
 	word_bytes = IR->intmetric.size;
+	ptr_bytes = IR->ptrmetric.size;
 	if (!prog_started) {
 		prog_started = 1;
 		print("require \"c.ir4\"\n");
-		print("require \"libc%d.ir4\"\n", word_bytes * 8);
+		if (word_bytes == 2 && ptr_bytes == 3) {
+			print("require \"libc16x24.ir4\"\n");
+		} else {
+			print("require \"libc%d.ir4\"\n", word_bytes * 8);
+		}
 	}
 }
 
@@ -807,6 +831,51 @@ Interface ir4_16IR = {
 	4, 1, 1,	/* double */
 	4, 1, 1,	/* long double */
 	2, 1, 0,	/* T* */
+	0, 1, 0,	/* struct */
+	1,		/* little_endian */
+	0,		/* mulops_calls */
+	0,		/* wants_callb */
+	0,		/* wants_argb */
+	1,		/* left_to_right */
+	0,		/* wants_dag */
+	0,		/* unsigned_char */
+	I(address),
+	I(blockbeg),
+	I(blockend),
+	I(defaddress),
+	I(defconst),
+	I(defstring),
+	I(defsymbol),
+	I(emit),
+	I(export),
+	I(function),
+	I(gen),
+	I(global),
+	I(import),
+	I(local),
+	I(progbeg),
+	I(progend),
+	I(segment),
+	I(space),
+	0,		/* stabblock */
+	0,		/* stabend */
+	0,		/* stabfend */
+	0,		/* stabinit */
+	I(stabline),
+	0,		/* stabsym */
+	0,		/* stabtype */
+};
+
+Interface ir4_16x24IR = {
+	1, 1, 0,	/* char */
+	2, 1, 0,	/* short */
+	2, 1, 0,	/* int */
+	4, 1, 0,	/* long */
+	4, 1, 0,	/* long long */
+	4, 1, 1,	/* float */
+	4, 1, 1,	/* double */
+	4, 1, 1,	/* long double */
+	3, 1, 0,	/* T* */
 	0, 1, 0,	/* struct */
 	1,		/* little_endian */
 	0,		/* mulops_calls */

@@ -461,6 +461,7 @@ Type btot(int op, int size) {
 		xx(inttype);
 		xx(longtype);
 		xx(longlong);
+		if (size == 3 && voidptype->size == 3) return inttype;
 		assert(0); return 0;
 	case U:
 		if (chartype->op == UNSIGNED)
@@ -470,6 +471,7 @@ Type btot(int op, int size) {
 		xx(unsignedtype);
 		xx(unsignedlong);
 		xx(unsignedlonglong);
+		if (size == 3 && voidptype->size == 3) return unsignedtype;
 		assert(0); return 0;
 	case P:
 		xx(voidptype);

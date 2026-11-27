@@ -35,6 +35,42 @@
 
 int errno = 0;
 
+#ifdef __IR4_16X24__
+extern void *__c_malloc(unsigned int bytes);
+extern void *__c_memset(void *dst, int val, unsigned int len);
+extern void *__c_memcpy(void *dst, const void *src, unsigned int len);
+extern unsigned int __c_strlen(const char *s);
+
+void *malloc(size_t bytes) {
+    return __c_malloc((unsigned int)bytes);
+}
+
+void *memset(void *dst, int val, size_t len) {
+    return __c_memset(dst, val, (unsigned int)len);
+}
+
+void *__c_memcpy_l(void *dst, const void *src, size_t len) {
+    return __c_memcpy(dst, src, (unsigned int)len);
+}
+
+int __c_memcmp_l(const void *a, const void *b, size_t len) {
+    const unsigned char *pa = (const unsigned char *)a;
+    const unsigned char *pb = (const unsigned char *)b;
+    while (len-- > 0) {
+        if (*pa != *pb) {
+            return (int)*pa - (int)*pb;
+        }
+        pa++;
+        pb++;
+    }
+    return 0;
+}
+
+size_t strlen(const char *s) {
+    return (size_t)__c_strlen(s);
+}
+#endif
+
 /* --- ctype.h ------------------------------------------------------------ */
 
 int isupper(int c) { return c >= 'A' && c <= 'Z'; }
@@ -193,6 +229,72 @@ int atoi(const char *s) {
 
 long atol(const char *s) {
     return strtol(s, NULL, 10);
+}
+
+double strtod(const char *nptr, char **endptr) {
+    const char *s = nptr;
+    double val = 0.0;
+    double scale = 0.1;
+    int neg = 0;
+    int any = 0;
+    int exp_neg = 0;
+    int exp_val = 0;
+
+    while (isspace((unsigned char)*s)) {
+        s++;
+    }
+    if (*s == '-') {
+        neg = 1;
+        s++;
+    } else if (*s == '+') {
+        s++;
+    }
+    while (isdigit((unsigned char)*s)) {
+        val = val * 10.0 + (double)(*s - '0');
+        any = 1;
+        s++;
+    }
+    if (*s == '.') {
+        s++;
+        while (isdigit((unsigned char)*s)) {
+            val += (double)(*s - '0') * scale;
+            scale *= 0.1;
+            any = 1;
+            s++;
+        }
+    }
+    if (!any) {
+        if (endptr != NULL) {
+            *endptr = (char *)nptr;
+        }
+        return 0.0;
+    }
+    if (*s == 'e' || *s == 'E') {
+        const char *esave = s;
+        s++;
+        if (*s == '-') {
+            exp_neg = 1;
+            s++;
+        } else if (*s == '+') {
+            s++;
+        }
+        if (isdigit((unsigned char)*s)) {
+            while (isdigit((unsigned char)*s)) {
+                exp_val = exp_val * 10 + (*s - '0');
+                s++;
+            }
+            while (exp_val-- > 0) {
+                if (exp_neg) val *= 0.1;
+                else val *= 10.0;
+            }
+        } else {
+            s = esave;
+        }
+    }
+    if (endptr != NULL) {
+        *endptr = (char *)s;
+    }
+    return neg ? -val : val;
 }
 
 static unsigned long rand_state = 1UL;
@@ -461,6 +563,23 @@ void *bsearch(const void *key, const void *base, size_t n, size_t size,
 
 void abort(void) {
     exit(1);
+}
+
+void *realloc(void *ptr, size_t size) {
+    void *newp;
+    if (ptr == NULL) {
+        return malloc(size);
+    }
+    if (size == 0) {
+        free(ptr);
+        return NULL;
+    }
+    newp = malloc(size);
+    if (newp != NULL) {
+        memcpy(newp, ptr, size);
+        free(ptr);
+    }
+    return newp;
 }
 
 void __c_assert_fail(const char *expr, const char *file, int line) {

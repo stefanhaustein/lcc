@@ -7,13 +7,23 @@
 
 #ifndef _SIZE_T_DEFINED
 #define _SIZE_T_DEFINED
+#ifdef __IR4_16X24__
+typedef unsigned long size_t;
+#else
 typedef unsigned int size_t;
+#endif
 #endif
 
 #define RAND_MAX 32767
 
+#ifdef __IR4_16X24__
 extern void *malloc(size_t bytes);
+#else
+extern void *__c_malloc(size_t bytes);
+#define malloc(bytes) __c_malloc(bytes)
+#endif
 extern void *calloc(size_t nmemb, size_t size);
+extern void *realloc(void *ptr, size_t size);
 extern void free(void *p);
 
 extern void __c_exit(int status);
@@ -28,6 +38,7 @@ extern int atoi(const char *s);
 extern long atol(const char *s);
 extern long strtol(const char *nptr, char **endptr, int base);
 extern unsigned long strtoul(const char *nptr, char **endptr, int base);
+extern double strtod(const char *nptr, char **endptr);
 
 extern void qsort(void *base, size_t nmemb, size_t size,
                   int (*compare)(const void *, const void *));

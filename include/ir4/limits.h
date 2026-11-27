@@ -12,12 +12,27 @@
 #define SHRT_MAX  32767
 #define USHRT_MAX 65535U
 
-#define UINT_MAX  ((unsigned int)-1)
-#define INT_MAX   ((int)(((unsigned int)-1) / 2U))
-#define INT_MIN   (-INT_MAX - 1)
-
-#define ULONG_MAX ((unsigned long)-1L)
-#define LONG_MAX  ((long)(((unsigned long)-1L) / 2UL))
-#define LONG_MIN  (-LONG_MAX - 1L)
+#ifdef __IR4_16__
+#define UINT_MAX  65535U
+#define INT_MAX   32767
+#define INT_MIN   (-32767 - 1)
+#define ULONG_MAX 4294967295UL
+#define LONG_MAX  2147483647L
+#define LONG_MIN  (-2147483647L - 1L)
+#elif defined(__IR4_64__)
+#define UINT_MAX  18446744073709551615U
+#define INT_MAX   9223372036854775807
+#define INT_MIN   (-9223372036854775807 - 1)
+#define ULONG_MAX 18446744073709551615UL
+#define LONG_MAX  9223372036854775807L
+#define LONG_MIN  (-9223372036854775807L - 1L)
+#else
+#define UINT_MAX  4294967295U
+#define INT_MAX   2147483647
+#define INT_MIN   (-2147483647 - 1)
+#define ULONG_MAX 4294967295UL
+#define LONG_MAX  2147483647L
+#define LONG_MIN  (-2147483647L - 1L)
+#endif
 
 #endif

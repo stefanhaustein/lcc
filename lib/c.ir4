@@ -72,12 +72,12 @@ fn __c_memcpy ( dst :a src :a len :i -> :a )
   dst
 end
 
-fn memset ( dst :a val :i len :i -> :a )
+fn __c_memset ( dst :a val :i len :i -> :a )
   dst len val memfill
   dst
 end
 
-fn malloc ( bytes :i -> :a )
+fn __c_malloc ( bytes :i -> :a )
   bytes heapalloc
 end
 
