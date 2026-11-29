@@ -36,21 +36,10 @@
 int errno = 0;
 
 #ifdef __IR4_16X24__
-extern unsigned char *__c_heap_start(void);
 extern void *__c_memset(void *dst, int val, unsigned int len);
 extern void *__c_memcpy(void *dst, const void *src, unsigned int len);
 extern int __c_memcmp(const void *a, const void *b, unsigned int len);
 extern unsigned int __c_strlen(const char *s);
-
-typedef struct __c_hdr24 {
-    size_t size; /* total block size including 8-byte header */
-    struct __c_hdr24 *next;
-} __c_hdr24_t;
-
-#define __C_HDR24_SZ 8UL
-
-static unsigned char *__c_brk24 = NULL;
-static __c_hdr24_t *__c_free_list24 = NULL;
 
 void *memset(void *dst, int val, size_t len) {
     unsigned char *p = (unsigned char *)dst;
@@ -74,98 +63,6 @@ void *__c_memcpy_l(void *dst, const void *src, size_t len) {
         len -= (size_t)chunk;
     }
     return dst;
-}
-
-void *malloc(size_t bytes) {
-    size_t pay = (bytes < 8UL) ? 8UL : ((bytes + 7UL) & ~7UL);
-    size_t need = __C_HDR24_SZ + pay;
-    __c_hdr24_t *prev = NULL;
-    __c_hdr24_t *cur;
-
-    if (__c_brk24 == NULL) {
-        __c_brk24 = __c_heap_start();
-    }
-    cur = __c_free_list24;
-    while (cur != NULL) {
-        if (cur->size >= need) {
-            __c_hdr24_t *nxt = cur->next;
-            size_t rem = cur->size - need;
-            if (rem >= (__C_HDR24_SZ + 8UL)) {
-                __c_hdr24_t *split = (__c_hdr24_t *)((unsigned char *)cur + need);
-                split->size = rem;
-                split->next = nxt;
-                cur->size = need;
-                nxt = split;
-            }
-            if (prev == NULL) {
-                __c_free_list24 = nxt;
-            } else {
-                prev->next = nxt;
-            }
-            return (void *)((unsigned char *)cur + __C_HDR24_SZ);
-        }
-        prev = cur;
-        cur = cur->next;
-    }
-    cur = (__c_hdr24_t *)__c_brk24;
-    __c_brk24 += need;
-    cur->size = need;
-    return (void *)((unsigned char *)cur + __C_HDR24_SZ);
-}
-
-void __c_free24(void *ptr) {
-    __c_hdr24_t *blk;
-    __c_hdr24_t *prev = NULL;
-    __c_hdr24_t *cur;
-
-    if (ptr == NULL) {
-        return;
-    }
-    blk = (__c_hdr24_t *)((unsigned char *)ptr - __C_HDR24_SZ);
-    cur = __c_free_list24;
-    while (cur != NULL && (unsigned char *)cur < (unsigned char *)blk) {
-        prev = cur;
-        cur = cur->next;
-    }
-    blk->next = cur;
-    if (prev == NULL) {
-        __c_free_list24 = blk;
-    } else {
-        prev->next = blk;
-    }
-    if (cur != NULL && ((unsigned char *)blk + blk->size) == (unsigned char *)cur) {
-        blk->size += cur->size;
-        blk->next = cur->next;
-    }
-    if (prev != NULL && ((unsigned char *)prev + prev->size) == (unsigned char *)blk) {
-        prev->size += blk->size;
-        prev->next = blk->next;
-    }
-}
-
-void *realloc(void *ptr, size_t size) {
-    __c_hdr24_t *blk;
-    size_t old_pay;
-    void *newp;
-
-    if (ptr == NULL) {
-        return malloc(size);
-    }
-    if (size == 0UL) {
-        __c_free24(ptr);
-        return NULL;
-    }
-    blk = (__c_hdr24_t *)((unsigned char *)ptr - __C_HDR24_SZ);
-    old_pay = blk->size - __C_HDR24_SZ;
-    if (old_pay >= size) {
-        return ptr;
-    }
-    newp = malloc(size);
-    if (newp != NULL) {
-        memcpy(newp, ptr, old_pay);
-        __c_free24(ptr);
-    }
-    return newp;
 }
 
 int __c_memcmp_l(const void *a, const void *b, size_t len) {
@@ -731,7 +628,6 @@ void abort(void) {
     exit(1);
 }
 
-#ifndef __IR4_16X24__
 void *realloc(void *ptr, size_t size) {
     void *newp;
     if (ptr == NULL) {
@@ -748,7 +644,6 @@ void *realloc(void *ptr, size_t size) {
     }
     return newp;
 }
-#endif
 
 void __c_assert_fail(const char *expr, const char *file, int line) {
     fprintf(stderr, "Assertion failed: %s, file %s, line %d\n", expr, file, line);

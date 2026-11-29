@@ -17,9 +17,9 @@ typedef unsigned int size_t;
 #define RAND_MAX 32767
 
 #ifdef __IR4_16X24__
-extern void *malloc(size_t bytes);
-extern void __c_free24(void *p);
-#define free(p) __c_free24(p)
+extern void *__c_malloc32(size_t bytes);
+#define malloc(bytes) __c_malloc32(bytes)
+extern void free(void *p);
 #else
 extern void *__c_malloc(size_t bytes);
 #define malloc(bytes) __c_malloc(bytes)
