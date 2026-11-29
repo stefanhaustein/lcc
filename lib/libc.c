@@ -36,32 +36,150 @@
 int errno = 0;
 
 #ifdef __IR4_16X24__
-extern void *__c_malloc(unsigned int bytes);
+extern unsigned char *__c_heap_start(void);
 extern void *__c_memset(void *dst, int val, unsigned int len);
 extern void *__c_memcpy(void *dst, const void *src, unsigned int len);
+extern int __c_memcmp(const void *a, const void *b, unsigned int len);
 extern unsigned int __c_strlen(const char *s);
 
-void *malloc(size_t bytes) {
-    return __c_malloc((unsigned int)bytes);
-}
+typedef struct __c_hdr24 {
+    size_t size; /* total block size including 8-byte header */
+    struct __c_hdr24 *next;
+} __c_hdr24_t;
+
+#define __C_HDR24_SZ 8UL
+
+static unsigned char *__c_brk24 = NULL;
+static __c_hdr24_t *__c_free_list24 = NULL;
 
 void *memset(void *dst, int val, size_t len) {
-    return __c_memset(dst, val, (unsigned int)len);
+    unsigned char *p = (unsigned char *)dst;
+    while (len > 0UL) {
+        unsigned int chunk = len > 16384UL ? 16384U : (unsigned int)len;
+        __c_memset(p, val, chunk);
+        p += chunk;
+        len -= (size_t)chunk;
+    }
+    return dst;
 }
 
 void *__c_memcpy_l(void *dst, const void *src, size_t len) {
-    return __c_memcpy(dst, src, (unsigned int)len);
+    unsigned char *d = (unsigned char *)dst;
+    const unsigned char *s = (const unsigned char *)src;
+    while (len > 0UL) {
+        unsigned int chunk = len > 16384UL ? 16384U : (unsigned int)len;
+        __c_memcpy(d, s, chunk);
+        d += chunk;
+        s += chunk;
+        len -= (size_t)chunk;
+    }
+    return dst;
+}
+
+void *malloc(size_t bytes) {
+    size_t pay = (bytes < 8UL) ? 8UL : ((bytes + 7UL) & ~7UL);
+    size_t need = __C_HDR24_SZ + pay;
+    __c_hdr24_t *prev = NULL;
+    __c_hdr24_t *cur;
+
+    if (__c_brk24 == NULL) {
+        __c_brk24 = __c_heap_start();
+    }
+    cur = __c_free_list24;
+    while (cur != NULL) {
+        if (cur->size >= need) {
+            __c_hdr24_t *nxt = cur->next;
+            size_t rem = cur->size - need;
+            if (rem >= (__C_HDR24_SZ + 8UL)) {
+                __c_hdr24_t *split = (__c_hdr24_t *)((unsigned char *)cur + need);
+                split->size = rem;
+                split->next = nxt;
+                cur->size = need;
+                nxt = split;
+            }
+            if (prev == NULL) {
+                __c_free_list24 = nxt;
+            } else {
+                prev->next = nxt;
+            }
+            return (void *)((unsigned char *)cur + __C_HDR24_SZ);
+        }
+        prev = cur;
+        cur = cur->next;
+    }
+    cur = (__c_hdr24_t *)__c_brk24;
+    __c_brk24 += need;
+    cur->size = need;
+    return (void *)((unsigned char *)cur + __C_HDR24_SZ);
+}
+
+void __c_free24(void *ptr) {
+    __c_hdr24_t *blk;
+    __c_hdr24_t *prev = NULL;
+    __c_hdr24_t *cur;
+
+    if (ptr == NULL) {
+        return;
+    }
+    blk = (__c_hdr24_t *)((unsigned char *)ptr - __C_HDR24_SZ);
+    cur = __c_free_list24;
+    while (cur != NULL && (unsigned char *)cur < (unsigned char *)blk) {
+        prev = cur;
+        cur = cur->next;
+    }
+    blk->next = cur;
+    if (prev == NULL) {
+        __c_free_list24 = blk;
+    } else {
+        prev->next = blk;
+    }
+    if (cur != NULL && ((unsigned char *)blk + blk->size) == (unsigned char *)cur) {
+        blk->size += cur->size;
+        blk->next = cur->next;
+    }
+    if (prev != NULL && ((unsigned char *)prev + prev->size) == (unsigned char *)blk) {
+        prev->size += blk->size;
+        prev->next = blk->next;
+    }
+}
+
+void *realloc(void *ptr, size_t size) {
+    __c_hdr24_t *blk;
+    size_t old_pay;
+    void *newp;
+
+    if (ptr == NULL) {
+        return malloc(size);
+    }
+    if (size == 0UL) {
+        __c_free24(ptr);
+        return NULL;
+    }
+    blk = (__c_hdr24_t *)((unsigned char *)ptr - __C_HDR24_SZ);
+    old_pay = blk->size - __C_HDR24_SZ;
+    if (old_pay >= size) {
+        return ptr;
+    }
+    newp = malloc(size);
+    if (newp != NULL) {
+        memcpy(newp, ptr, old_pay);
+        __c_free24(ptr);
+    }
+    return newp;
 }
 
 int __c_memcmp_l(const void *a, const void *b, size_t len) {
     const unsigned char *pa = (const unsigned char *)a;
     const unsigned char *pb = (const unsigned char *)b;
-    while (len-- > 0) {
-        if (*pa != *pb) {
-            return (int)*pa - (int)*pb;
+    while (len > 0UL) {
+        unsigned int chunk = len > 16384UL ? 16384U : (unsigned int)len;
+        int d = __c_memcmp(pa, pb, chunk);
+        if (d != 0) {
+            return d;
         }
-        pa++;
-        pb++;
+        pa += chunk;
+        pb += chunk;
+        len -= (size_t)chunk;
     }
     return 0;
 }
@@ -233,12 +351,13 @@ long atol(const char *s) {
 
 double strtod(const char *nptr, char **endptr) {
     const char *s = nptr;
-    double val = 0.0;
-    double scale = 0.1;
+    unsigned long mant = 0UL;
+    int ndig = 0;
+    int dec_exp = 0;
+    double val;
     int neg = 0;
     int any = 0;
-    int exp_neg = 0;
-    int exp_val = 0;
+    int e;
 
     while (isspace((unsigned char)*s)) {
         s++;
@@ -250,16 +369,39 @@ double strtod(const char *nptr, char **endptr) {
         s++;
     }
     while (isdigit((unsigned char)*s)) {
-        val = val * 10.0 + (double)(*s - '0');
+        int d = *s - '0';
         any = 1;
+        if (mant != 0UL || d != 0) {
+            if (ndig < 9) {
+                mant = mant * 10UL + (unsigned long)d;
+                ndig++;
+            } else {
+                if (ndig == 9 && d >= 5) {
+                    mant++;
+                }
+                ndig++;
+                dec_exp++;
+            }
+        }
         s++;
     }
     if (*s == '.') {
         s++;
         while (isdigit((unsigned char)*s)) {
-            val += (double)(*s - '0') * scale;
-            scale *= 0.1;
+            int d = *s - '0';
             any = 1;
+            if (mant == 0UL && d == 0) {
+                dec_exp--;
+            } else if (ndig < 9) {
+                mant = mant * 10UL + (unsigned long)d;
+                ndig++;
+                dec_exp--;
+            } else {
+                if (ndig == 9 && d >= 5) {
+                    mant++;
+                }
+                ndig++;
+            }
             s++;
         }
     }
@@ -271,6 +413,8 @@ double strtod(const char *nptr, char **endptr) {
     }
     if (*s == 'e' || *s == 'E') {
         const char *esave = s;
+        int exp_neg = 0;
+        int exp_val = 0;
         s++;
         if (*s == '-') {
             exp_neg = 1;
@@ -280,19 +424,37 @@ double strtod(const char *nptr, char **endptr) {
         }
         if (isdigit((unsigned char)*s)) {
             while (isdigit((unsigned char)*s)) {
-                exp_val = exp_val * 10 + (*s - '0');
+                if (exp_val < 1000) {
+                    exp_val = exp_val * 10 + (*s - '0');
+                }
                 s++;
             }
-            while (exp_val-- > 0) {
-                if (exp_neg) val *= 0.1;
-                else val *= 10.0;
-            }
+            dec_exp += exp_neg ? -exp_val : exp_val;
         } else {
             s = esave;
         }
     }
     if (endptr != NULL) {
         *endptr = (char *)s;
+    }
+    if (mant == 0UL) {
+        return neg ? -0.0 : 0.0;
+    }
+    val = (double)(int)(mant >> 15) * 32768.0 + (double)(int)(mant & 0x7FFFUL);
+    e = dec_exp < 0 ? -dec_exp : dec_exp;
+    while (e > 0) {
+        int c = e > 10 ? 10 : e;
+        double p10 = 1.0;
+        int k;
+        for (k = 0; k < c; k++) {
+            p10 *= 10.0;
+        }
+        if (dec_exp < 0) {
+            val /= p10;
+        } else {
+            val *= p10;
+        }
+        e -= c;
     }
     return neg ? -val : val;
 }
@@ -334,16 +496,18 @@ long strtol(const char *nptr, char **endptr, int base) {
     if (base == 0) {
         if (*S == '0') {
             ++S;
-            if (*S == 'x' || *S == 'X') {
+            if ((*S == 'x' || *S == 'X') && isxdigit((unsigned char)S[1])) {
                 ++S;
                 base = 16;
             } else {
                 base = 8;
+                ++CvtCount;
             }
         } else {
             base = 10;
         }
-    } else if (base == 16 && *S == '0' && (S[1] == 'x' || S[1] == 'X')) {
+    } else if (base == 16 && *S == '0' && (S[1] == 'x' || S[1] == 'X') &&
+               isxdigit((unsigned char)S[2])) {
         S += 2;
     }
 
@@ -426,16 +590,18 @@ unsigned long strtoul(const char *nptr, char **endptr, int base) {
     if (base == 0) {
         if (*S == '0') {
             ++S;
-            if (*S == 'x' || *S == 'X') {
+            if ((*S == 'x' || *S == 'X') && isxdigit((unsigned char)S[1])) {
                 ++S;
                 base = 16;
             } else {
                 base = 8;
+                ++CvtCount;
             }
         } else {
             base = 10;
         }
-    } else if (base == 16 && *S == '0' && (S[1] == 'x' || S[1] == 'X')) {
+    } else if (base == 16 && *S == '0' && (S[1] == 'x' || S[1] == 'X') &&
+               isxdigit((unsigned char)S[2])) {
         S += 2;
     }
 
@@ -565,6 +731,7 @@ void abort(void) {
     exit(1);
 }
 
+#ifndef __IR4_16X24__
 void *realloc(void *ptr, size_t size) {
     void *newp;
     if (ptr == NULL) {
@@ -581,6 +748,7 @@ void *realloc(void *ptr, size_t size) {
     }
     return newp;
 }
+#endif
 
 void __c_assert_fail(const char *expr, const char *file, int line) {
     fprintf(stderr, "Assertion failed: %s, file %s, line %d\n", expr, file, line);
@@ -604,9 +772,21 @@ extern int __c_fsopen(const char *path, int len, int mode);
 extern int __c_fsclose(int fd);
 extern int __c_fsread(int fd, void *buf, int len);
 extern int __c_fswrite(int fd, const void *buf, int len);
-extern int __c_fsseek(int fd, int pos);
-extern int __c_fspos(int fd);
-extern int __c_fssize(int fd);
+#ifdef __IR4_16__
+extern int __c_fsseek32(int fd, long pos);
+extern long __c_fspos32(int fd);
+extern long __c_fssize32(int fd);
+#define __C_FSSEEK __c_fsseek32
+#define __C_FSPOS  __c_fspos32
+#define __C_FSSIZE __c_fssize32
+#else
+extern int __c_fsseek(int fd, long pos);
+extern long __c_fspos(int fd);
+extern long __c_fssize(int fd);
+#define __C_FSSEEK __c_fsseek
+#define __C_FSPOS  __c_fspos
+#define __C_FSSIZE __c_fssize
+#endif
 extern int __c_fsflush(int fd);
 extern int __c_fsdelete(const char *path, int len);
 extern int __c_fsrename(const char *oldp, int oldlen, const char *newp, int newlen);
@@ -942,20 +1122,20 @@ int __c_fseek(FILE *fp, long offset, int whence) {
     if (whence == SEEK_SET) {
         target = offset;
     } else if (whence == SEEK_CUR) {
-        int cur = __c_fspos(fp->fd);
+        long cur = __C_FSPOS(fp->fd);
         if (cur < 0) {
             return -1;
         }
-        target = (long)cur + offset;
+        target = cur + offset;
         if (fp->unget != EOF) {
             target -= 1;
         }
     } else if (whence == SEEK_END) {
-        int endp = __c_fssize(fp->fd);
+        long endp = __C_FSSIZE(fp->fd);
         if (endp < 0) {
             return -1;
         }
-        target = (long)endp + offset;
+        target = endp + offset;
     } else {
         errno = EINVAL;
         return -1;
@@ -964,7 +1144,7 @@ int __c_fseek(FILE *fp, long offset, int whence) {
         errno = EINVAL;
         return -1;
     }
-    if (__c_fsseek(fp->fd, (int)target) < 0) {
+    if (__C_FSSEEK(fp->fd, target) < 0) {
         fp->err = 1;
         return -1;
     }
@@ -974,18 +1154,18 @@ int __c_fseek(FILE *fp, long offset, int whence) {
 }
 
 long __c_ftell(FILE *fp) {
-    int pos;
+    long pos;
     if (fp == NULL || (fp->flags & _F_TTY) != 0 || (fp->flags & _F_OPEN) == 0) {
         return -1L;
     }
-    pos = __c_fspos(fp->fd);
+    pos = __C_FSPOS(fp->fd);
     if (pos < 0) {
         return -1L;
     }
     if (fp->unget != EOF && pos > 0) {
         pos -= 1;
     }
-    return (long)pos;
+    return pos;
 }
 
 void rewind(FILE *fp) {
@@ -1253,6 +1433,15 @@ int fprintf(FILE *fp, const char *fmt, ...) {
 
 int vprintf(const char *fmt, va_list ap) {
     return vfprintf(stdout, fmt, ap);
+}
+
+int __c_printf(const char *fmt, ...) {
+    va_list ap;
+    int n;
+    va_start(ap, fmt);
+    n = vfprintf(stdout, fmt, ap);
+    va_end(ap);
+    return n;
 }
 
 int vsprintf(char *buf, const char *fmt, va_list ap) {

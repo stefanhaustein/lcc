@@ -18,13 +18,15 @@ typedef unsigned int size_t;
 
 #ifdef __IR4_16X24__
 extern void *malloc(size_t bytes);
+extern void __c_free24(void *p);
+#define free(p) __c_free24(p)
 #else
 extern void *__c_malloc(size_t bytes);
 #define malloc(bytes) __c_malloc(bytes)
+extern void free(void *p);
 #endif
 extern void *calloc(size_t nmemb, size_t size);
 extern void *realloc(void *ptr, size_t size);
-extern void free(void *p);
 
 extern void __c_exit(int status);
 #define exit(c) __c_exit(c)

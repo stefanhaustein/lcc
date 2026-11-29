@@ -16,12 +16,22 @@ static Symbol cur_global = NULL;
 static int in_data_block = 0;
 static int prog_started = 0;
 
-static const char *icall_arg_types[32];
-static int icall_arg_ops[32];
-static int icall_arg_sizes[32];
+#define MAX_CALL_ARGS 64
+
+static const char *icall_arg_types[MAX_CALL_ARGS];
+static int icall_arg_ops[MAX_CALL_ARGS];
+static int icall_arg_sizes[MAX_CALL_ARGS];
 static int icall_arg_cnt = 0;
 
+static int icall_spill_offs[MAX_CALL_ARGS];
+static const char *icall_spill_loads[MAX_CALL_ARGS];
+static int icall_spill_cnt = 0;
+static int icall_spill_pos = 0;
+
 static int cur_va_slot_off = -1;
+static int cur_fn_spill_base = 0;
+static int cur_fn_spill_max = 0;
+static int gen_spill_pos = 0;
 static int cur_fn_va_base = 0;
 static int cur_fn_va_max = 0;
 
@@ -160,6 +170,74 @@ static int is_i32_op(int op) {
 	return word_bytes == 2 && (optype(op) == I || optype(op) == U) && opsize(op) == 4;
 }
 
+static int node_has_call(Node n) {
+	if (!n) return 0;
+	if (generic(n->op) == CALL) return 1;
+	return node_has_call(n->kids[0]) || node_has_call(n->kids[1]);
+}
+
+static int is_branch_or_label(Node n) {
+	int g = generic(n->op);
+	return g == LABEL || g == JUMP ||
+	       g == EQ || g == NE || g == LT || g == LE || g == GT || g == GE;
+}
+
+static int has_call_before_branch(Node q) {
+	Node r;
+	for (r = q->link; r; r = r->link) {
+		if (node_has_call(r)) return 1;
+		if (is_branch_or_label(r)) return 0;
+	}
+	return 0;
+}
+
+static void arg_stack_info(Node p, const char **type_out, const char **load_out,
+                           const char **store_out, int *size_out, int *align_out) {
+	int op = p->op;
+	int ot = optype(op);
+	int al;
+	if (ot == F) {
+		*type_out = ":f";
+		*load_out = "f@";
+		*store_out = "f!";
+		*size_out = IR->floatmetric.size;
+		al = IR->floatmetric.align;
+	} else if (ot == P) {
+		*type_out = ":a";
+		*load_out = "a@";
+		*store_out = "a!";
+		*size_out = IR->ptrmetric.size;
+		al = IR->ptrmetric.align;
+	} else if (is_i32_op(op)) {
+		*type_out = ":i32";
+		*load_out = "i32@";
+		*store_out = "i32!";
+		*size_out = 4;
+		al = IR->longmetric.align;
+	} else {
+		*type_out = ":i";
+		*load_out = "@";
+		*store_out = "!";
+		*size_out = word_bytes;
+		al = IR->intmetric.align;
+	}
+	if (al < 1) al = 1;
+	*align_out = al;
+}
+
+static void reload_spilled_args(void) {
+	int k;
+	for (k = 0; k < icall_spill_cnt; k++) {
+		int off = cur_fn_spill_base + icall_spill_offs[k];
+		if (off == 0)
+			ir4_printf(" _locals %s", icall_spill_loads[k]);
+		else
+			ir4_printf(" _locals %d a+ %s", off, icall_spill_loads[k]);
+	}
+	icall_spill_cnt = 0;
+	icall_spill_pos = 0;
+}
+
 static void I(segment)(int n) {
 	if (cur_seg != n) {
 		close_global();
@@ -187,7 +265,8 @@ static void format_fn_sig(char *out, Symbol f, Symbol params[], Type *proto, int
 			pos += (size_t)sprintf(out + pos, " p_ret :a");
 		if (proto) {
 			for (i = 0; proto[i] && proto[i] != voidtype; i++)
-				pos += (size_t)sprintf(out + pos, " p%d %s", i, ir4_type_str(proto[i]));
+				pos += (size_t)sprintf(out + pos, " p%d %s", i,
+				                       isstruct(proto[i]) ? ":a" : ir4_type_str(proto[i]));
 		}
 	}
 	if (is_va)
@@ -237,7 +316,12 @@ static void I(defconst)(int suffix, int size, Value v) {
 	case P:
 		ensure_data_block();
 		if (size == 2) sb_printf(sb, "  %lu :i16\n", (unsigned long)v.p);
-		else sb_printf(sb, "  %lu :i32\n", (unsigned long)v.p);
+		else if (size == 3) {
+			unsigned long u = (unsigned long)v.p;
+			sb_printf(sb, "  %u :i8\n  %u :i8\n  %u :i8\n",
+			          (unsigned)(u & 0xFF), (unsigned)((u >> 8) & 0xFF),
+			          (unsigned)((u >> 16) & 0xFF));
+		} else sb_printf(sb, "  %lu :i32\n", (unsigned long)v.p);
 		return;
 	case F:
 		if (cur_global && !in_data_block) {
@@ -326,6 +410,48 @@ static void emit_float_lit(double d) {
 		ir4_printf(" %s.0", buf);
 }
 
+static void emit_node(Node p);
+
+static int is_ptr_val(Node n) {
+	if (!n) return 0;
+	if (optype(n->op) == P) return 1;
+	if (generic(n->op) == CVP) return 1;
+	return 0;
+}
+
+static int is_ptr_or_null_cnst(Node n) {
+	if (!n) return 0;
+	if (is_ptr_val(n)) return 1;
+	if (generic(n->op) == CNST &&
+	    ((optype(n->op) == U && n->syms[0]->u.c.v.u == 0) ||
+	     (optype(n->op) == I && n->syms[0]->u.c.v.i == 0)))
+		return 1;
+	return 0;
+}
+
+static void emit_as_ptr(Node n) {
+	if (generic(n->op) == CVP) {
+		emit_node(n->kids[0]);
+	} else if (generic(n->op) == CNST) {
+		unsigned long vp = (optype(n->op) == P)
+		                       ? (unsigned long)n->syms[0]->u.c.v.p
+		                       : (unsigned long)n->syms[0]->u.c.v.u;
+		if (ptr_bytes == 3) {
+			vp &= 0xFFFFFFUL;
+			if (vp == 0)
+				ir4_printf(" 0 i>a");
+			else
+				ir4_printf(" %lu i>u32 __c_u322a", vp);
+		} else {
+			ir4_printf(" %lu i>a", vp);
+		}
+	} else {
+		emit_node(n);
+		if (optype(n->op) != P)
+			ir4_printf(is_i32_op(n->op) ? " __c_u322a" : " i>a");
+	}
+}
+
 static void emit_node(Node p) {
 	int op = p->op;
 	int g = generic(op);
@@ -351,7 +477,16 @@ static void emit_node(Node p) {
 		if (ot == F) {
 			emit_float_lit(p->syms[0]->u.c.v.d);
 		} else if (ot == P) {
-			ir4_printf(" %lu i>a", (unsigned long)p->syms[0]->u.c.v.p);
+			unsigned long vp = (unsigned long)p->syms[0]->u.c.v.p;
+			if (ptr_bytes == 3) {
+				vp &= 0xFFFFFFUL;
+				if (vp == 0)
+					ir4_printf(" 0 i>a");
+				else
+					ir4_printf(" 0x%lx :a", vp);
+			} else {
+				ir4_printf(" %lu i>a", vp);
+			}
 		} else if (is_i32_op(op)) {
 			if (ot == U)
 				ir4_printf(" %lu i>u32", (unsigned long)p->syms[0]->u.c.v.u);
@@ -389,22 +524,37 @@ static void emit_node(Node p) {
 		emit_node(p->kids[0]);
 		ir4_printf(" %s", ir4_store_op(op));
 		return;
-	case ARG:
+	case ARG: {
+		const char *t, *ld, *st;
+		int sz, al;
+		int same_block = has_call_before_branch(p);
+		arg_stack_info(p, &t, &ld, &st, &sz, &al);
+		if (same_block && icall_spill_cnt > 0)
+			reload_spilled_args();
 		emit_node(p->kids[0]);
-		if (icall_arg_cnt < 32) {
-			const char *t = ":i";
-			int sz = os;
-			if (ot == F) { t = ":f"; sz = IR->floatmetric.size; }
-			else if (ot == P) { t = ":a"; sz = IR->ptrmetric.size; }
-			else if (is_i32_op(op)) { t = ":i32"; sz = 4; }
-			else if (sz < word_bytes) { sz = word_bytes; }
+		if (!same_block && icall_spill_cnt < MAX_CALL_ARGS) {
+			int pos = roundup(icall_spill_pos, al);
+			int off = cur_fn_spill_base + pos;
+			if (off == 0)
+				ir4_printf(" _locals %s", st);
+			else
+				ir4_printf(" _locals %d a+ %s", off, st);
+			icall_spill_offs[icall_spill_cnt] = pos;
+			icall_spill_loads[icall_spill_cnt] = ld;
+			icall_spill_cnt++;
+			icall_spill_pos = pos + sz;
+		}
+		if (icall_arg_cnt < MAX_CALL_ARGS) {
 			icall_arg_types[icall_arg_cnt] = t;
 			icall_arg_ops[icall_arg_cnt] = op;
 			icall_arg_sizes[icall_arg_cnt] = sz;
 			icall_arg_cnt++;
 		}
 		return;
+	}
 	case CALL:
+		if (icall_spill_cnt > 0)
+			reload_spilled_args();
 		if (generic(p->kids[0]->op) == ADDRG) {
 			Symbol fn = p->kids[0]->syms[0];
 			const char *fname = ir4_symname(fn);
@@ -422,7 +572,7 @@ static void emit_node(Node p) {
 				if (icall_arg_cnt <= fixed_cnt) {
 					ir4_printf(" 0 i>a");
 				} else {
-					int va_offs[32];
+					int va_offs[MAX_CALL_ARGS];
 					int va_pos = 0;
 					for (k = fixed_cnt; k < icall_arg_cnt; k++) {
 						va_offs[k] = va_pos;
@@ -501,6 +651,8 @@ static void emit_node(Node p) {
 		if (ot == F) {
 			ir4_printf(os == 4 && word_bytes == 2 && opsize(p->kids[0]->op) == 4
 			      ? " i32>i i>f" : " i>f");
+		} else if (ot == P) {
+			ir4_printf(is_i32_op(p->kids[0]->op) ? " __c_u322a" : " i>a");
 		} else if (is_i32_op(op) && opsize(p->kids[0]->op) < 4) {
 			ir4_printf(" i>i32");
 		} else if (!is_i32_op(op) && word_bytes == 2 && opsize(p->kids[0]->op) == 4) {
@@ -514,18 +666,56 @@ static void emit_node(Node p) {
 		if (ot == F) {
 			ir4_printf(" i>f");
 		} else if (ot == P) {
-			ir4_printf(" i>a");
+			ir4_printf(is_i32_op(p->kids[0]->op) ? " __c_u322a" : " i>a");
 		} else if (is_i32_op(op) && opsize(p->kids[0]->op) < 4) {
-			ir4_printf(" i>u32");
+			if (generic(p->kids[0]->op) == SUB &&
+			    is_ptr_val(p->kids[0]->kids[0]) && is_ptr_val(p->kids[0]->kids[1]))
+				ir4_printf(" i>i32");
+			else
+				ir4_printf(" i>u32");
 		} else if (!is_i32_op(op) && word_bytes == 2 && opsize(p->kids[0]->op) == 4) {
 			ir4_printf(" i32>i");
 		}
 		return;
 	case CVP:
 		emit_node(p->kids[0]);
-		if (ot == U || ot == I) ir4_printf(" a>i");
+		if (is_i32_op(op)) ir4_printf(" __c_a2u32");
+		else if (ot == U || ot == I) ir4_printf(" a>i");
 		return;
 	case ADD:
+		if (ot == P && word_bytes == 2 && ptr_bytes == 3) {
+			Node ptr_n = (optype(p->kids[0]->op) == P) ? p->kids[0] : p->kids[1];
+			Node idx_n = (optype(p->kids[0]->op) == P) ? p->kids[1] : p->kids[0];
+			if (generic(idx_n->op) == CNST) {
+				long off = (optype(idx_n->op) == U)
+				               ? (long)(int)(unsigned int)idx_n->syms[0]->u.c.v.u
+				               : (long)idx_n->syms[0]->u.c.v.i;
+				emit_node(ptr_n);
+				if (off >= -32768L && off <= 32767L) {
+					if (off != 0)
+						ir4_printf(" %ld a+", off);
+				} else {
+					ir4_printf(" %ld i>i32 a32+", off);
+				}
+				return;
+			}
+			if (generic(idx_n->op) == CVI && opsize(idx_n->kids[0]->op) <= 2 &&
+			    (optype(idx_n->kids[0]->op) == I || opsize(idx_n->kids[0]->op) == 1)) {
+				emit_node(ptr_n);
+				emit_node(idx_n->kids[0]);
+				ir4_printf(" a+");
+				return;
+			}
+			if (is_i32_op(idx_n->op)) {
+				emit_node(ptr_n);
+				emit_node(idx_n->kids[0] && (generic(idx_n->op) == CVU || generic(idx_n->op) == CVI) &&
+				                  is_i32_op(idx_n->kids[0]->op)
+				              ? idx_n->kids[0]
+				              : idx_n);
+				ir4_printf(" a32+");
+				return;
+			}
+		}
 		if (ot == P && optype(p->kids[0]->op) != P) {
 			emit_node(p->kids[1]);
 			emit_node(p->kids[0]);
@@ -539,15 +729,70 @@ static void emit_node(Node p) {
 		else ir4_printf(" +");
 		return;
 	case SUB:
+		if (ot != P && !is_i32_op(op) && is_ptr_val(p->kids[0]) && is_ptr_val(p->kids[1])) {
+			emit_as_ptr(p->kids[0]);
+			emit_as_ptr(p->kids[1]);
+			ir4_printf(" adiff");
+			return;
+		}
+		if (ot == P && word_bytes == 2 && ptr_bytes == 3 && is_i32_op(p->kids[1]->op)) {
+			Node idx_n = p->kids[1];
+			if (generic(idx_n->op) == CNST) {
+				long off = (optype(idx_n->op) == U)
+				               ? (long)(int)(unsigned int)idx_n->syms[0]->u.c.v.u
+				               : (long)idx_n->syms[0]->u.c.v.i;
+				emit_node(p->kids[0]);
+				if (off >= -32767L && off <= 32768L) {
+					if (off != 0)
+						ir4_printf(" %ld a+", -off);
+				} else {
+					ir4_printf(" %ld i>i32 a32+", -off);
+				}
+				return;
+			}
+			emit_node(p->kids[0]);
+			ir4_printf(" 0 i>i32");
+			emit_node(idx_n);
+			ir4_printf(" i32- a32+");
+			return;
+		}
 		emit_node(p->kids[0]);
 		emit_node(p->kids[1]);
 		if (ot == F) ir4_printf(" f-");
 		else if (ot == P) ir4_printf(" a-");
-		else if (generic(p->op) == SUB && optype(p->kids[0]->op) == P && optype(p->kids[1]->op) == P) ir4_printf(" adiff");
 		else if (is_i32_op(op)) ir4_printf(" i32-");
 		else ir4_printf(" -");
 		return;
 	case MUL:
+		if (ot != F && is_i32_op(op)) {
+			Node c = NULL, v = NULL;
+			if (generic(p->kids[0]->op) == CNST) { c = p->kids[0]; v = p->kids[1]; }
+			else if (generic(p->kids[1]->op) == CNST) { c = p->kids[1]; v = p->kids[0]; }
+			if (c) {
+				long kv = (ot == U) ? (long)(unsigned long)c->syms[0]->u.c.v.u
+				                    : (long)c->syms[0]->u.c.v.i;
+				if (kv == 3) {
+					emit_node(v);
+					ir4_printf(" dup 1 i32<< i32+");
+					return;
+				}
+				if (kv == 6) {
+					emit_node(v);
+					ir4_printf(" dup 1 i32<< i32+ 1 i32<<");
+					return;
+				}
+				if (kv == 10) {
+					emit_node(v);
+					ir4_printf(" dup 2 i32<< i32+ 1 i32<<");
+					return;
+				}
+				if (kv == 12) {
+					emit_node(v);
+					ir4_printf(" dup 1 i32<< i32+ 2 i32<<");
+					return;
+				}
+			}
+		}
 		emit_node(p->kids[0]);
 		emit_node(p->kids[1]);
 		if (ot == F) ir4_printf(" f*");
@@ -594,6 +839,20 @@ static void emit_node(Node p) {
 		else ir4_printf(ot == U ? " u>>" : " >>");
 		return;
 	case EQ: case NE: case LT: case LE: case GT: case GE:
+		if (ot == P || (ptr_bytes == 3 && os == 3) ||
+		    (ptr_bytes == 3 && (is_ptr_val(p->kids[0]) || is_ptr_val(p->kids[1])) &&
+		     is_ptr_or_null_cnst(p->kids[0]) && is_ptr_or_null_cnst(p->kids[1]))) {
+			emit_as_ptr(p->kids[0]);
+			emit_as_ptr(p->kids[1]);
+			if (g == EQ) ir4_printf(" a=");
+			else if (g == NE) ir4_printf(" a<>");
+			else if (g == LT) ir4_printf(" a<");
+			else if (g == GT) ir4_printf(" a>");
+			else if (g == LE) ir4_printf(" a> 0 =");
+			else if (g == GE) ir4_printf(" a< 0 =");
+			ir4_printf(" 0 = jz %s", ir4_symname(p->syms[0]));
+			return;
+		}
 		emit_node(p->kids[0]);
 		emit_node(p->kids[1]);
 		if (ot == F) {
@@ -603,13 +862,6 @@ static void emit_node(Node p) {
 			else if (g == GT) ir4_printf(" f>");
 			else if (g == LE) ir4_printf(" f> 0 =");
 			else if (g == GE) ir4_printf(" f< 0 =");
-		} else if (ot == P) {
-			if (g == EQ) ir4_printf(" a=");
-			else if (g == NE) ir4_printf(" a<>");
-			else if (g == LT) ir4_printf(" a<");
-			else if (g == GT) ir4_printf(" a>");
-			else if (g == LE) ir4_printf(" a> 0 =");
-			else if (g == GE) ir4_printf(" a< 0 =");
 		} else if (is_i32_op(op)) {
 			if (g == EQ) ir4_printf(" i32=");
 			else if (g == NE) ir4_printf(" i32<>");
@@ -668,6 +920,8 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 		offset += sz;
 	}
 	maxoffset = offset;
+	cur_fn_spill_max = 0;
+	gen_spill_pos = 0;
 	gencode(caller, callee);
 
 	cur_va_slot_off = -1;
@@ -675,8 +929,19 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 		cur_va_slot_off = maxoffset;
 		maxoffset += IR->ptrmetric.size;
 	}
+	if (cur_fn_spill_max > 0) {
+		int al = IR->intmetric.align > 1 ? IR->intmetric.align : 1;
+		maxoffset = roundup(maxoffset, al);
+		cur_fn_spill_base = maxoffset;
+		maxoffset += cur_fn_spill_max;
+	} else {
+		cur_fn_spill_base = maxoffset;
+	}
 	cur_fn_va_base = maxoffset;
 	cur_fn_va_max = 0;
+	icall_arg_cnt = 0;
+	icall_spill_cnt = 0;
+	icall_spill_pos = 0;
 
 	fn_buf.len = 0;
 	if (fn_buf.data) fn_buf.data[0] = '\0';
@@ -734,6 +999,23 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 }
 
 static Node I(gen)(Node p) {
+	Node q;
+	for (q = p; q; q = q->link) {
+		if (generic(q->op) == ARG) {
+			if (!has_call_before_branch(q)) {
+				const char *t, *ld, *st;
+				int sz, al;
+				arg_stack_info(q, &t, &ld, &st, &sz, &al);
+				gen_spill_pos = roundup(gen_spill_pos, al) + sz;
+				if (gen_spill_pos > cur_fn_spill_max)
+					cur_fn_spill_max = gen_spill_pos;
+			} else {
+				gen_spill_pos = 0;
+			}
+		} else if (node_has_call(q)) {
+			gen_spill_pos = 0;
+		}
+	}
 	return p;
 }
 

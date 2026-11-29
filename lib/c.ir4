@@ -1,8 +1,10 @@
 require "stdio.ir4"
 require "memory.ir4"
+require "string.ir4"
 require "heap.ir4"
 require "math.ir4"
 require "system.ir4"
+require "i32.ir4"
 require "file.ir4"
 
 var __c_pa :a
@@ -18,6 +20,8 @@ end
 
 fn __c_getchar ( -> :i )
   xkey
+  dup 13 = if drop 10 then
+  target_arm64 0 = if dup xemit then
 end
 
 fn puts ( s :a -> :i )
@@ -27,43 +31,15 @@ fn puts ( s :a -> :i )
 end
 
 fn __c_strlen ( s :a -> :i )
-  var n :i
-  0 -> n
-  begin
-    s u8@ 0 <>
-  while
-    s 1 a+ -> s
-    n 1 + -> n
-  repeat
-  n
+  s strlen0
 end
 
 fn strcmp ( a :a b :a -> :i )
-  var ca :i
-  var cb :i
-  begin
-    a u8@ -> ca
-    b u8@ -> cb
-    ca 0 <> ca cb = and
-  while
-    a 1 a+ -> a
-    b 1 a+ -> b
-  repeat
-  ca cb -
+  a b strcmp0
 end
 
 fn strcpy ( dst :a src :a -> :a )
-  var p :a
-  var c :i
-  dst -> p
-  begin
-    src u8@ -> c
-    c p i8!
-    c 0 <>
-  while
-    src 1 a+ -> src
-    p 1 a+ -> p
-  repeat
+  dst src src strlen0 1 + memcpy
   dst
 end
 
@@ -77,8 +53,33 @@ fn __c_memset ( dst :a val :i len :i -> :a )
   dst
 end
 
+fn __c_memcmp ( a :a b :a len :i -> :i )
+  a b len memcmp
+end
+
 fn __c_malloc ( bytes :i -> :a )
   bytes heapalloc
+end
+
+fn __c_heap_start ( -> :a )
+  __heap_start
+end
+
+fn __c_aadd32 ( ptr :a off :i32 -> :a )
+  ptr off a32+
+end
+
+fn __c_a2u32 ( ptr :a -> :i32 )
+  var buf :bytes 4
+  0 buf 3 a+ i8!
+  ptr buf a!
+  buf i32@
+end
+
+fn __c_u322a ( v :i32 -> :a )
+  var buf :bytes 4
+  v buf i32!
+  buf a@
 end
 
 fn free ( p :a )
@@ -110,14 +111,26 @@ fn __c_fswrite ( fd :i buf :a len :i -> :i )
 end
 
 fn __c_fsseek ( fd :i pos :i -> :i )
-  fd pos fsseek
+  fd pos i>i32 fsseek
 end
 
 fn __c_fspos ( fd :i -> :i )
-  fd fspos
+  fd fspos i32>i
 end
 
 fn __c_fssize ( fd :i -> :i )
+  fd fssize i32>i
+end
+
+fn __c_fsseek32 ( fd :i pos :i32 -> :i )
+  fd pos fsseek
+end
+
+fn __c_fspos32 ( fd :i -> :i32 )
+  fd fspos
+end
+
+fn __c_fssize32 ( fd :i -> :i32 )
   fd fssize
 end
 

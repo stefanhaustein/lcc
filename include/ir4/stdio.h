@@ -43,7 +43,8 @@ extern int __c_putchar(int c);
 extern int __c_getchar(void);
 #define getchar() __c_getchar()
 extern int puts(const char *s);
-extern int printf(const char *fmt, ...);
+extern int __c_printf(const char *fmt, ...);
+#define printf __c_printf
 
 /* File & stream operations (prefixed where needed to avoid arm64 host libc clashes) */
 extern FILE *__c_fopen(const char *path, const char *mode);

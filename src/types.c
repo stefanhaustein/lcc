@@ -149,12 +149,16 @@ void type_init(int argc, char *argv[]) {
 	xx(unsignedptr,unsignedtype);
 	xx(unsignedptr,unsignedlong);
 	xx(unsignedptr,unsignedlonglong);
+	if (unsignedptr == NULL && voidptype->size == 3 && unsignedlong->size == 4)
+		unsignedptr = unsignedlong;
 	if (unsignedptr == NULL)
 		unsignedptr = type(UNSIGNED, NULL, voidptype->size, voidptype->align, voidptype->u.sym);
 	xx(signedptr,shorttype);
 	xx(signedptr,inttype);
 	xx(signedptr,longtype);
 	xx(signedptr,longlong);
+	if (signedptr == NULL && voidptype->size == 3 && longtype->size == 4)
+		signedptr = longtype;
 	if (signedptr == NULL)
 		signedptr = type(INT, NULL, voidptype->size, voidptype->align, voidptype->u.sym);
 #undef xx
