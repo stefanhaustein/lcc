@@ -629,20 +629,11 @@ void abort(void) {
 }
 
 void *realloc(void *ptr, size_t size) {
-    void *newp;
-    if (ptr == NULL) {
-        return malloc(size);
-    }
-    if (size == 0) {
-        free(ptr);
-        return NULL;
-    }
-    newp = malloc(size);
-    if (newp != NULL) {
-        memcpy(newp, ptr, size);
-        free(ptr);
-    }
-    return newp;
+#ifdef __IR4_16X24__
+    return __c_realloc32(ptr, size);
+#else
+    return __c_realloc(ptr, size);
+#endif
 }
 
 void __c_assert_fail(const char *expr, const char *file, int line) {
@@ -1359,4 +1350,27 @@ int sprintf(char *buf, const char *fmt, ...) {
     n = vsprintf(buf, fmt, ap);
     va_end(ap);
     return n;
+}
+
+double frexp(double x, int *exp) {
+    int e = 0;
+    int neg = 0;
+    if (x == 0.0) {
+        if (exp) *exp = 0;
+        return 0.0;
+    }
+    if (x < 0.0) {
+        neg = 1;
+        x = -x;
+    }
+    while (x >= 1.0) {
+        x = x * 0.5;
+        e++;
+    }
+    while (x < 0.5) {
+        x = x * 2.0;
+        e--;
+    }
+    if (exp) *exp = e;
+    return neg ? -x : x;
 }

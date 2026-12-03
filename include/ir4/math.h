@@ -14,5 +14,6 @@ extern double ln(double x);
 extern int fround(double x);
 extern double fint(double x);
 extern double frac(double x);
+extern double frexp(double x, int *exp);
 
 #endif

@@ -65,6 +65,14 @@ fn __c_malloc32 ( bytes :i32 -> :a )
   bytes heapalloc
 end
 
+fn __c_realloc ( p :a bytes :i -> :a )
+  p bytes i>i32 heaprealloc
+end
+
+fn __c_realloc32 ( p :a bytes :i32 -> :a )
+  p bytes heaprealloc
+end
+
 fn __c_heap_start ( -> :a )
   __heap_start
 end

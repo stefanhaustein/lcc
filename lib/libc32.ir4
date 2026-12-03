@@ -73,6 +73,7 @@ fwd vprintf ( p0 :a p1 :a -> :i )
 fwd __c_printf ( p0 :a p_va :a -> :i )
 fwd vsprintf ( p0 :a p1 :a p2 :a -> :i )
 fwd sprintf ( p0 :a p1 :a p_va :a -> :i )
+fwd frexp ( p0 :f p1 :a -> :f )
 fwd __c_fsrename ( p0 :a p1 :i p2 :a p3 :i -> :i )
 fwd __c_fsdelete ( p0 :a p1 :i -> :i )
 fwd __c_fsflush ( p0 :i -> :i )
@@ -87,27 +88,35 @@ fwd __c_strlen ( p0 :a -> :i )
 fwd __c_memset ( p0 :a p1 :i p2 :i -> :a )
 fwd __c_memcpy ( p0 :a p1 :a p2 :i -> :a )
 fwd __c_exit ( p0 :i )
-fwd free ( p0 :a )
+fwd __c_realloc ( p0 :a p1 :i -> :a )
 fwd __c_malloc ( p0 :i -> :a )
 fwd __c_getchar ( -> :i )
 fwd __c_putchar ( p0 :i -> :i )
 fwd __ir4_va_ptr ( -> :a )
-data L_694
+var L_792 :bytes 8
+init
+  2.0 L_792 f!
+end
+var L_788 :bytes 8
+init
+  0.5 L_788 f!
+end
+data L_688
   "(null)\0"
 end
-data L_632
+data L_626
   "0123456789abcdef\0"
 end
-data L_631
+data L_625
   "0123456789ABCDEF\0"
 end
-data L_623
+data L_617
   "error %d\n\0"
 end
-data L_621
+data L_615
   "%s: error %d\n\0"
 end
-data L_382
+data L_376
   "Assertion failed: %s, file %s, line %d\n\0"
 end
 var L_228 :bytes 8
@@ -1872,39 +1881,12 @@ fn abort ( )
 end
 
 fn realloc ( p0 :a p1 :i -> :a )
-  var _locals :bytes 16
+  var _locals :bytes 12
   p0 _locals a!
   p1 _locals 4 a+ !
-  _locals 4 a+ @ _locals 4 a+ !
-  _locals a@ a>i 0 <> 0 = jz L_374
-  _locals 4 a+ @
-  __c_malloc _locals 12 a+ a!
-  _locals 12 a+ a@ return
-  jmp L_373
- 
-:: L_374
- 
-  _locals 4 a+ @ 0 <> 0 = jz L_376
-  _locals a@
-  free
-  0 i>a return
-  jmp L_373
- 
-:: L_376
- 
-  _locals 4 a+ @
-  __c_malloc _locals 12 a+ a!
-  _locals 12 a+ a@ _locals 8 a+ a!
-  _locals 8 a+ a@ a>i 0 = 0 = jz L_378
-  _locals 8 a+ a@
   _locals a@
   _locals 4 a+ @
-  __c_memcpy drop
-  _locals a@
-  free
- 
-:: L_378
- 
+  __c_realloc _locals 8 a+ a!
   _locals 8 a+ a@ return
  
 :: L_373
@@ -1918,21 +1900,21 @@ fn __c_assert_fail ( p0 :a p1 :a p2 :i )
   p1 _locals 4 a+ a!
   p2 _locals 8 a+ !
   __c_iob 40 a+
-  L_382
+  L_376
   _locals a@
   _locals 4 a+ a@
   _locals 8 a+ @
   _locals 20 a+ ! _locals 16 a+ a! _locals 12 a+ a! _locals 12 a+ fprintf drop
   abort
  
-:: L_380
+:: L_374
  
 end
 
 fn clock ( -> :i )
   0 return
  
-:: L_383
+:: L_377
  
   0
 end
@@ -1940,14 +1922,14 @@ end
 fn time ( p0 :a -> :i )
   var _locals :bytes 4
   p0 _locals a!
-  _locals a@ a>i 0 = 0 = jz L_385
+  _locals a@ a>i 0 = 0 = jz L_379
   -1 _locals a@ !
  
-:: L_385
+:: L_379
  
   -1 return
  
-:: L_384
+:: L_378
  
   0
 end
@@ -1956,22 +1938,22 @@ fn __c_alloc_file ( -> :a )
   var _locals :bytes 4
   0 _locals !
  
-:: L_388
+:: L_382
  
-  __c_files 4 a+ 20 _locals @ * a+ @ 1 and 0 <> 0 = jz L_392
+  __c_files 4 a+ 20 _locals @ * a+ @ 1 and 0 <> 0 = jz L_386
   __c_files 20 _locals @ * a+ return
-  jmp L_387
+  jmp L_381
  
-:: L_392
+:: L_386
  
  
-:: L_389
+:: L_383
  
   _locals @ 1 + _locals !
-  _locals @ 16 < 0 = jz L_388
+  _locals @ 16 < 0 = jz L_382
   0 i>a return
  
-:: L_387
+:: L_381
  
   0 i>a
 end
@@ -1983,110 +1965,110 @@ fn __c_parse_mode ( p0 :a p1 :a -> :i )
   _locals a@ _locals a!
   0 _locals 12 a+ !
   0 _locals 16 a+ !
-  _locals a@ a>i 0 = 0 = jz L_398
-  _locals a@ i8@ 0 <> 0 = jz L_396
+  _locals a@ a>i 0 = 0 = jz L_392
+  _locals a@ i8@ 0 <> 0 = jz L_390
  
-:: L_398
+:: L_392
  
   -1 return
-  jmp L_395
+  jmp L_389
  
-:: L_396
+:: L_390
  
   _locals a@ 1 a+ _locals 8 a+ a!
-  jmp L_402
+  jmp L_396
  
-:: L_399
+:: L_393
  
-  _locals 8 a+ a@ i8@ 43 <> 0 = jz L_403
+  _locals 8 a+ a@ i8@ 43 <> 0 = jz L_397
   1 _locals 12 a+ !
  
-:: L_403
+:: L_397
  
  
-:: L_400
+:: L_394
  
   _locals 8 a+ a@ 1 a+ _locals 8 a+ a!
  
-:: L_402
+:: L_396
  
-  _locals 8 a+ a@ i8@ 0 <> 0 = jz L_399
-  _locals a@ i8@ 114 <> 0 = jz L_405
-  _locals 12 a+ @ 0 = 0 = jz L_408
+  _locals 8 a+ a@ i8@ 0 <> 0 = jz L_393
+  _locals a@ i8@ 114 <> 0 = jz L_399
+  _locals 12 a+ @ 0 = 0 = jz L_402
   6 _locals 28 a+ !
-  jmp L_409
+  jmp L_403
  
-:: L_408
+:: L_402
  
   2 _locals 28 a+ !
  
-:: L_409
+:: L_403
  
   _locals 28 a+ @ _locals 16 a+ !
-  _locals 12 a+ @ 0 = 0 = jz L_411
+  _locals 12 a+ @ 0 = 0 = jz L_405
   3 _locals 32 a+ !
-  jmp L_412
- 
-:: L_411
- 
-  0 _locals 32 a+ !
- 
-:: L_412
- 
-  _locals 32 a+ @ _locals 20 a+ !
   jmp L_406
  
 :: L_405
  
-  _locals a@ i8@ 119 <> 0 = jz L_413
-  _locals 12 a+ @ 0 = 0 = jz L_416
-  6 _locals 28 a+ !
-  jmp L_417
+  0 _locals 32 a+ !
  
-:: L_416
+:: L_406
+ 
+  _locals 32 a+ @ _locals 20 a+ !
+  jmp L_400
+ 
+:: L_399
+ 
+  _locals a@ i8@ 119 <> 0 = jz L_407
+  _locals 12 a+ @ 0 = 0 = jz L_410
+  6 _locals 28 a+ !
+  jmp L_411
+ 
+:: L_410
  
   4 _locals 28 a+ !
  
-:: L_417
+:: L_411
  
   _locals 28 a+ @ _locals 16 a+ !
   1 _locals 20 a+ !
-  jmp L_414
+  jmp L_408
  
-:: L_413
+:: L_407
  
-  _locals a@ i8@ 97 <> 0 = jz L_418
-  _locals 12 a+ @ 0 = 0 = jz L_421
+  _locals a@ i8@ 97 <> 0 = jz L_412
+  _locals 12 a+ @ 0 = 0 = jz L_415
   6 _locals 28 a+ !
-  jmp L_422
+  jmp L_416
  
-:: L_421
+:: L_415
  
   4 _locals 28 a+ !
  
-:: L_422
+:: L_416
  
   _locals 28 a+ @ _locals 16 a+ !
   2 _locals 20 a+ !
-  jmp L_419
+  jmp L_413
  
-:: L_418
+:: L_412
  
   -1 return
-  jmp L_395
+  jmp L_389
  
-:: L_419
- 
- 
-:: L_414
+:: L_413
  
  
-:: L_406
+:: L_408
+ 
+ 
+:: L_400
  
   _locals 16 a+ @ _locals 4 a+ a@ !
   _locals 20 a+ @ return
  
-:: L_395
+:: L_389
  
   0
 end
@@ -2097,32 +2079,32 @@ fn __c_fopen ( p0 :a p1 :a -> :a )
   p1 _locals 4 a+ a!
   _locals a@ _locals a!
   0 _locals 12 a+ !
-  _locals a@ a>i 0 <> 0 = jz L_424
+  _locals a@ a>i 0 <> 0 = jz L_418
   22 errno !
   0 i>a return
-  jmp L_423
+  jmp L_417
  
-:: L_424
+:: L_418
  
   _locals 4 a+ a@
   _locals 12 a+
   __c_parse_mode _locals 24 a+ !
   _locals 24 a+ @ _locals 16 a+ !
-  _locals 16 a+ @ 0 >= 0 = jz L_426
+  _locals 16 a+ @ 0 >= 0 = jz L_420
   22 errno !
   0 i>a return
-  jmp L_423
+  jmp L_417
  
-:: L_426
+:: L_420
  
   __c_alloc_file _locals 28 a+ a!
   _locals 28 a+ a@ _locals 8 a+ a!
-  _locals 8 a+ a@ a>i 0 <> 0 = jz L_428
+  _locals 8 a+ a@ a>i 0 <> 0 = jz L_422
   12 errno !
   0 i>a return
-  jmp L_423
+  jmp L_417
  
-:: L_428
+:: L_422
  
   _locals a@
   __c_strlen _locals 32 a+ !
@@ -2131,12 +2113,12 @@ fn __c_fopen ( p0 :a p1 :a -> :a )
   _locals 16 a+ @
   __c_fsopen _locals 36 a+ !
   _locals 36 a+ @ _locals 20 a+ !
-  _locals 20 a+ @ 0 >= 0 = jz L_430
+  _locals 20 a+ @ 0 >= 0 = jz L_424
   2 errno !
   0 i>a return
-  jmp L_423
+  jmp L_417
  
-:: L_430
+:: L_424
  
   _locals 20 a+ @ _locals 8 a+ a@ !
   _locals 12 a+ @ 1 or _locals 8 a+ a@ 4 a+ !
@@ -2145,7 +2127,7 @@ fn __c_fopen ( p0 :a p1 :a -> :a )
   -1 _locals 8 a+ a@ 16 a+ !
   _locals 8 a+ a@ return
  
-:: L_423
+:: L_417
  
   0 i>a
 end
@@ -2155,38 +2137,38 @@ fn __c_fclose ( p0 :a -> :i )
   p0 _locals a!
   _locals a@ _locals a!
   0 _locals 4 a+ !
-  _locals a@ a>i 0 = 0 = jz L_435
-  _locals a@ 4 a+ @ 1 and 0 <> 0 = jz L_433
+  _locals a@ a>i 0 = 0 = jz L_429
+  _locals a@ 4 a+ @ 1 and 0 <> 0 = jz L_427
  
-:: L_435
+:: L_429
  
   -1 return
-  jmp L_432
+  jmp L_426
  
-:: L_433
+:: L_427
  
-  _locals a@ 4 a+ @ 8 and 0 <> 0 = jz L_436
+  _locals a@ 4 a+ @ 8 and 0 <> 0 = jz L_430
   _locals a@ @
   __c_fsclose _locals 12 a+ !
   _locals 12 a+ @ _locals 4 a+ !
   0 _locals a@ 4 a+ !
   -1 _locals a@ !
  
-:: L_436
+:: L_430
  
-  _locals 4 a+ @ 0 >= 0 = jz L_439
+  _locals 4 a+ @ 0 >= 0 = jz L_433
   -1 _locals 12 a+ !
-  jmp L_440
+  jmp L_434
  
-:: L_439
+:: L_433
  
   0 _locals 12 a+ !
  
-:: L_440
+:: L_434
  
   _locals 12 a+ @ return
  
-:: L_432
+:: L_426
  
   0
 end
@@ -2197,36 +2179,36 @@ fn __c_freopen ( p0 :a p1 :a p2 :a -> :a )
   p1 _locals 4 a+ a!
   p2 _locals 8 a+ a!
   _locals 8 a+ a@ _locals 8 a+ a!
-  _locals 8 a+ a@ a>i 0 <> 0 = jz L_442
+  _locals 8 a+ a@ a>i 0 <> 0 = jz L_436
   0 i>a return
-  jmp L_441
+  jmp L_435
  
-:: L_442
+:: L_436
  
   _locals 8 a+ a@ 4 a+ @ _locals 16 a+ !
   0 _locals 20 a+ !
-  _locals 16 a+ @ 8 and _locals 20 a+ @ <> 0 = jz L_444
-  _locals 16 a+ @ 1 and _locals 20 a+ @ = 0 = jz L_444
+  _locals 16 a+ @ 8 and _locals 20 a+ @ <> 0 = jz L_438
+  _locals 16 a+ @ 1 and _locals 20 a+ @ = 0 = jz L_438
   _locals 8 a+ a@
   __c_fclose drop
  
-:: L_444
+:: L_438
  
-  _locals a@ a>i 0 <> 0 = jz L_446
+  _locals a@ a>i 0 <> 0 = jz L_440
   _locals 8 a+ a@ return
-  jmp L_441
+  jmp L_435
  
-:: L_446
+:: L_440
  
   _locals a@
   _locals 4 a+ a@
   __c_fopen _locals 24 a+ a!
   _locals 24 a+ a@ _locals 12 a+ a!
-  _locals 12 a+ a@ a>i 0 <> 0 = jz L_448
+  _locals 12 a+ a@ a>i 0 <> 0 = jz L_442
   0 i>a return
-  jmp L_441
+  jmp L_435
  
-:: L_448
+:: L_442
  
   _locals 8 a+ a@
   _locals 12 a+ a@
@@ -2236,7 +2218,7 @@ fn __c_freopen ( p0 :a p1 :a p2 :a -> :a )
   -1 _locals 12 a+ a@ !
   _locals 8 a+ a@ return
  
-:: L_441
+:: L_435
  
   0 i>a
 end
@@ -2245,53 +2227,53 @@ fn __c_fflush ( p0 :a -> :i )
   var _locals :bytes 20
   p0 _locals a!
   _locals a@ _locals a!
-  _locals a@ a>i 0 <> 0 = jz L_451
+  _locals a@ a>i 0 <> 0 = jz L_445
   0 _locals 8 a+ !
   0 _locals 4 a+ !
  
-:: L_453
+:: L_447
  
   5 _locals 12 a+ !
-  __c_files 4 a+ 20 _locals 4 a+ @ * a+ @ _locals 12 a+ @ and _locals 12 a+ @ <> 0 = jz L_457
+  __c_files 4 a+ 20 _locals 4 a+ @ * a+ @ _locals 12 a+ @ and _locals 12 a+ @ <> 0 = jz L_451
   __c_files 20 _locals 4 a+ @ * a+ @
   __c_fsflush _locals 16 a+ !
-  _locals 16 a+ @ 0 >= 0 = jz L_460
+  _locals 16 a+ @ 0 >= 0 = jz L_454
   1 __c_files 12 a+ 20 _locals 4 a+ @ * a+ !
   -1 _locals 8 a+ !
  
-:: L_460
- 
- 
-:: L_457
- 
- 
 :: L_454
  
-  _locals 4 a+ @ 1 + _locals 4 a+ !
-  _locals 4 a+ @ 16 < 0 = jz L_453
-  _locals 8 a+ @ return
-  jmp L_450
  
 :: L_451
  
-  _locals a@ 4 a+ @ 8 and 0 = 0 = jz L_463
-  0 return
-  jmp L_450
  
-:: L_463
+:: L_448
+ 
+  _locals 4 a+ @ 1 + _locals 4 a+ !
+  _locals 4 a+ @ 16 < 0 = jz L_447
+  _locals 8 a+ @ return
+  jmp L_444
+ 
+:: L_445
+ 
+  _locals a@ 4 a+ @ 8 and 0 = 0 = jz L_457
+  0 return
+  jmp L_444
+ 
+:: L_457
  
   _locals a@ @
   __c_fsflush _locals 4 a+ !
-  _locals 4 a+ @ 0 >= 0 = jz L_465
+  _locals 4 a+ @ 0 >= 0 = jz L_459
   1 _locals a@ 12 a+ !
   -1 return
-  jmp L_450
+  jmp L_444
  
-:: L_465
+:: L_459
  
   0 return
  
-:: L_450
+:: L_444
  
   0
 end
@@ -2300,53 +2282,53 @@ fn fgetc ( p0 :a -> :i )
   var _locals :bytes 20
   p0 _locals a!
   _locals a@ _locals a!
-  _locals a@ a>i 0 = 0 = jz L_470
-  _locals a@ 4 a+ @ 2 and 0 <> 0 = jz L_468
+  _locals a@ a>i 0 = 0 = jz L_464
+  _locals a@ 4 a+ @ 2 and 0 <> 0 = jz L_462
  
-:: L_470
+:: L_464
  
   -1 return
-  jmp L_467
+  jmp L_461
  
-:: L_468
+:: L_462
  
-  _locals a@ 16 a+ @ -1 = 0 = jz L_471
+  _locals a@ 16 a+ @ -1 = 0 = jz L_465
   _locals a@ 16 a+ @ _locals 16 a+ !
   -1 _locals a@ 16 a+ !
   _locals 16 a+ @ return
-  jmp L_467
+  jmp L_461
  
-:: L_471
+:: L_465
  
-  _locals a@ 4 a+ @ 8 and 0 = 0 = jz L_473
+  _locals a@ 4 a+ @ 8 and 0 = 0 = jz L_467
   __c_getchar _locals 16 a+ !
   _locals 16 a+ @ return
-  jmp L_467
+  jmp L_461
  
-:: L_473
+:: L_467
  
   _locals a@ @
   _locals 8 a+
   1
   __c_fsread _locals 16 a+ !
   _locals 16 a+ @ _locals 4 a+ !
-  _locals 4 a+ @ 0 >= 0 = jz L_475
+  _locals 4 a+ @ 0 >= 0 = jz L_469
   1 _locals a@ 12 a+ !
   -1 return
-  jmp L_467
+  jmp L_461
  
-:: L_475
+:: L_469
  
-  _locals 4 a+ @ 0 <> 0 = jz L_477
+  _locals 4 a+ @ 0 <> 0 = jz L_471
   1 _locals a@ 8 a+ !
   -1 return
-  jmp L_467
+  jmp L_461
  
-:: L_477
+:: L_471
  
   _locals 8 a+ u8@ return
  
-:: L_467
+:: L_461
  
   0
 end
@@ -2356,23 +2338,23 @@ fn ungetc ( p0 :i p1 :a -> :i )
   p0 _locals !
   p1 _locals 4 a+ a!
   _locals 4 a+ a@ _locals 4 a+ a!
-  _locals 4 a+ a@ a>i 0 = 0 = jz L_483
+  _locals 4 a+ a@ a>i 0 = 0 = jz L_477
   -1 _locals 12 a+ !
-  _locals @ _locals 12 a+ @ = 0 = jz L_483
-  _locals 4 a+ a@ 16 a+ @ _locals 12 a+ @ = 0 = jz L_480
+  _locals @ _locals 12 a+ @ = 0 = jz L_477
+  _locals 4 a+ a@ 16 a+ @ _locals 12 a+ @ = 0 = jz L_474
  
-:: L_483
+:: L_477
  
   -1 return
-  jmp L_479
+  jmp L_473
  
-:: L_480
+:: L_474
  
   _locals @ _locals 4 a+ a@ 16 a+ !
   0 _locals 4 a+ a@ 8 a+ !
   _locals 4 a+ a@ 16 a+ @ return
  
-:: L_479
+:: L_473
  
   0
 end
@@ -2387,46 +2369,46 @@ fn fgets ( p0 :a p1 :i p2 :a -> :a )
   _locals 8 a+ a@ _locals 8 a+ a!
   0 _locals 16 a+ !
   0 _locals 20 a+ !
-  _locals a@ a>i _locals 20 a+ @ = 0 = jz L_488
-  _locals 4 a+ @ 0 <= 0 = jz L_488
-  _locals 8 a+ a@ a>i _locals 20 a+ @ <> 0 = jz L_490
+  _locals a@ a>i _locals 20 a+ @ = 0 = jz L_482
+  _locals 4 a+ @ 0 <= 0 = jz L_482
+  _locals 8 a+ a@ a>i _locals 20 a+ @ <> 0 = jz L_484
  
-:: L_488
+:: L_482
  
   0 i>a return
-  jmp L_484
+  jmp L_478
  
-:: L_489
+:: L_483
  
   _locals 8 a+ a@
   fgetc _locals 24 a+ !
   _locals 24 a+ @ _locals 12 a+ !
-  _locals 12 a+ @ -1 <> 0 = jz L_492
-  _locals 16 a+ @ 0 <> 0 = jz L_491
+  _locals 12 a+ @ -1 <> 0 = jz L_486
+  _locals 16 a+ @ 0 <> 0 = jz L_485
   0 i>a return
-  jmp L_484
+  jmp L_478
  
-:: L_492
+:: L_486
  
   _locals 16 a+ @ _locals 28 a+ !
   _locals 28 a+ @ 1 + _locals 16 a+ !
   _locals 12 a+ @ sext _locals a@ _locals 28 a+ @ a+ i8!
-  _locals 12 a+ @ 10 <> 0 = jz L_496
-  jmp L_491
- 
-:: L_496
- 
+  _locals 12 a+ @ 10 <> 0 = jz L_490
+  jmp L_485
  
 :: L_490
  
-  _locals 16 a+ @ _locals 4 a+ @ 1 - < 0 = jz L_489
  
-:: L_491
+:: L_484
+ 
+  _locals 16 a+ @ _locals 4 a+ @ 1 - < 0 = jz L_483
+ 
+:: L_485
  
   0 _locals a@ _locals 16 a+ @ a+ i8!
   _locals a@ return
  
-:: L_484
+:: L_478
  
   0 i>a
 end
@@ -2437,39 +2419,39 @@ fn fputc ( p0 :i p1 :a -> :i )
   p1 _locals 4 a+ a!
   _locals 4 a+ a@ _locals 4 a+ a!
   _locals @ _locals 8 a+ i8!
-  _locals 4 a+ a@ a>i 0 = 0 = jz L_501
+  _locals 4 a+ a@ a>i 0 = 0 = jz L_495
   4 _locals 16 a+ !
-  _locals 4 a+ a@ _locals 16 a+ @ a+ @ _locals 16 a+ @ and 0 <> 0 = jz L_499
+  _locals 4 a+ a@ _locals 16 a+ @ a+ @ _locals 16 a+ @ and 0 <> 0 = jz L_493
  
-:: L_501
+:: L_495
  
   -1 return
-  jmp L_498
+  jmp L_492
  
-:: L_499
+:: L_493
  
-  _locals 4 a+ a@ 4 a+ @ 8 and 0 = 0 = jz L_502
+  _locals 4 a+ a@ 4 a+ @ 8 and 0 = 0 = jz L_496
   _locals 8 a+ u8@
   __c_putchar drop
   _locals 8 a+ u8@ return
-  jmp L_498
+  jmp L_492
  
-:: L_502
+:: L_496
  
   _locals 4 a+ a@ @
   _locals 8 a+
   1
   __c_fswrite _locals 20 a+ !
-  _locals 20 a+ @ 1 = 0 = jz L_504
+  _locals 20 a+ @ 1 = 0 = jz L_498
   1 _locals 4 a+ a@ 12 a+ !
   -1 return
-  jmp L_498
+  jmp L_492
  
-:: L_504
+:: L_498
  
   _locals 8 a+ u8@ return
  
-:: L_498
+:: L_492
  
   0
 end
@@ -2481,55 +2463,55 @@ fn fputs ( p0 :a p1 :a -> :i )
   _locals a@ _locals a!
   _locals 4 a+ a@ _locals 4 a+ a!
   0 _locals 12 a+ !
-  _locals a@ a>i _locals 12 a+ @ = 0 = jz L_509
-  _locals 4 a+ a@ a>i _locals 12 a+ @ <> 0 = jz L_507
+  _locals a@ a>i _locals 12 a+ @ = 0 = jz L_503
+  _locals 4 a+ a@ a>i _locals 12 a+ @ <> 0 = jz L_501
  
-:: L_509
+:: L_503
  
   -1 return
-  jmp L_506
+  jmp L_500
  
-:: L_507
+:: L_501
  
   _locals a@
   __c_strlen _locals 16 a+ !
   _locals 16 a+ @ _locals 8 a+ !
-  _locals 4 a+ a@ 4 a+ @ 8 and 0 = 0 = jz L_510
-  jmp L_513
+  _locals 4 a+ a@ 4 a+ @ 8 and 0 = 0 = jz L_504
+  jmp L_507
  
-:: L_512
+:: L_506
  
   _locals a@ _locals 20 a+ a!
   _locals 20 a+ a@ 1 a+ _locals a!
   _locals 20 a+ a@ i8@
   __c_putchar drop
  
-:: L_513
+:: L_507
  
-  _locals a@ i8@ 0 <> 0 = jz L_512
+  _locals a@ i8@ 0 <> 0 = jz L_506
   0 return
-  jmp L_506
+  jmp L_500
  
-:: L_510
+:: L_504
  
   _locals a@
   1
   _locals 8 a+ @
   _locals 4 a+ a@
   __c_fwrite _locals 24 a+ !
-  _locals 24 a+ @ _locals 8 a+ @ <> 0 = jz L_516
+  _locals 24 a+ @ _locals 8 a+ @ <> 0 = jz L_510
   0 _locals 20 a+ !
-  jmp L_517
+  jmp L_511
  
-:: L_516
+:: L_510
  
   -1 _locals 20 a+ !
  
-:: L_517
+:: L_511
  
   _locals 20 a+ @ return
  
-:: L_506
+:: L_500
  
   0
 end
@@ -2545,75 +2527,75 @@ fn __c_fread ( p0 :a p1 :i p2 :i p3 :a -> :i )
   0 _locals 16 a+ !
   _locals a@ _locals 24 a+ a!
   0 _locals 28 a+ !
-  _locals a@ a>i _locals 28 a+ @ = 0 = jz L_523
-  _locals 12 a+ a@ a>i _locals 28 a+ @ = 0 = jz L_523
-  _locals 4 a+ @ _locals 28 a+ @ = 0 = jz L_523
-  _locals 8 a+ @ _locals 28 a+ @ <> 0 = jz L_519
+  _locals a@ a>i _locals 28 a+ @ = 0 = jz L_517
+  _locals 12 a+ a@ a>i _locals 28 a+ @ = 0 = jz L_517
+  _locals 4 a+ @ _locals 28 a+ @ = 0 = jz L_517
+  _locals 8 a+ @ _locals 28 a+ @ <> 0 = jz L_513
  
-:: L_523
+:: L_517
  
   0 return
-  jmp L_518
+  jmp L_512
  
-:: L_519
+:: L_513
  
-  _locals 12 a+ a@ 4 a+ @ 2 and 0 <> 0 = jz L_524
+  _locals 12 a+ a@ 4 a+ @ 2 and 0 <> 0 = jz L_518
   1 _locals 12 a+ a@ 12 a+ !
   0 return
-  jmp L_518
+  jmp L_512
  
-:: L_524
+:: L_518
  
   _locals 4 a+ @ _locals 8 a+ @ * _locals 20 a+ !
-  _locals 12 a+ a@ 16 a+ @ -1 = 0 = jz L_526
-  _locals 20 a+ @ 0 = 0 = jz L_526
+  _locals 12 a+ a@ 16 a+ @ -1 = 0 = jz L_520
+  _locals 20 a+ @ 0 = 0 = jz L_520
   _locals 24 a+ a@ _locals 32 a+ a!
   _locals 32 a+ a@ 1 a+ _locals 24 a+ a!
   _locals 12 a+ a@ 16 a+ @ _locals 32 a+ a@ i8!
   -1 _locals 12 a+ a@ 16 a+ !
   1 _locals 16 a+ !
  
-:: L_526
+:: L_520
  
-  _locals 12 a+ a@ 4 a+ @ 8 and 0 = 0 = jz L_536
-  jmp L_531
+  _locals 12 a+ a@ 4 a+ @ 8 and 0 = 0 = jz L_530
+  jmp L_525
  
-:: L_530
+:: L_524
  
   __c_getchar _locals 36 a+ !
   _locals 36 a+ @ _locals 32 a+ !
-  _locals 32 a+ @ -1 <> 0 = jz L_533
+  _locals 32 a+ @ -1 <> 0 = jz L_527
   1 _locals 12 a+ a@ 8 a+ !
-  jmp L_532
+  jmp L_526
  
-:: L_533
+:: L_527
  
   _locals 24 a+ a@ _locals 40 a+ a!
   _locals 40 a+ a@ 1 a+ _locals 24 a+ a!
   _locals 32 a+ @ _locals 40 a+ a@ i8!
   _locals 16 a+ @ 1 + _locals 16 a+ !
  
-:: L_531
+:: L_525
  
-  _locals 16 a+ @ _locals 20 a+ @ u< 0 = jz L_530
+  _locals 16 a+ @ _locals 20 a+ @ u< 0 = jz L_524
  
-:: L_532
+:: L_526
  
   _locals 16 a+ @ _locals 4 a+ @ u/ return
-  jmp L_518
+  jmp L_512
  
-:: L_535
+:: L_529
  
   _locals 20 a+ @ _locals 16 a+ @ - _locals 36 a+ !
-  _locals 36 a+ @ 16384 u<= 0 = jz L_539
+  _locals 36 a+ @ 16384 u<= 0 = jz L_533
   16384 _locals 44 a+ !
-  jmp L_540
+  jmp L_534
  
-:: L_539
+:: L_533
  
   _locals 36 a+ @ _locals 44 a+ !
  
-:: L_540
+:: L_534
  
   _locals 44 a+ @ _locals 40 a+ !
   _locals 12 a+ a@ @
@@ -2621,30 +2603,30 @@ fn __c_fread ( p0 :a p1 :i p2 :i p3 :a -> :i )
   _locals 40 a+ @
   __c_fsread _locals 48 a+ !
   _locals 48 a+ @ _locals 32 a+ !
-  _locals 32 a+ @ 0 >= 0 = jz L_541
+  _locals 32 a+ @ 0 >= 0 = jz L_535
   1 _locals 12 a+ a@ 12 a+ !
-  jmp L_537
+  jmp L_531
  
-:: L_541
+:: L_535
  
-  _locals 32 a+ @ 0 <> 0 = jz L_543
+  _locals 32 a+ @ 0 <> 0 = jz L_537
   1 _locals 12 a+ a@ 8 a+ !
-  jmp L_537
+  jmp L_531
  
-:: L_543
+:: L_537
  
   _locals 24 a+ a@ _locals 32 a+ @ a+ _locals 24 a+ a!
   _locals 16 a+ @ _locals 32 a+ @ + _locals 16 a+ !
  
-:: L_536
+:: L_530
  
-  _locals 16 a+ @ _locals 20 a+ @ u< 0 = jz L_535
+  _locals 16 a+ @ _locals 20 a+ @ u< 0 = jz L_529
  
-:: L_537
+:: L_531
  
   _locals 16 a+ @ _locals 4 a+ @ u/ return
  
-:: L_518
+:: L_512
  
   0
 end
@@ -2660,55 +2642,55 @@ fn __c_fwrite ( p0 :a p1 :i p2 :i p3 :a -> :i )
   0 _locals 16 a+ !
   _locals a@ _locals 24 a+ a!
   0 _locals 28 a+ !
-  _locals a@ a>i _locals 28 a+ @ = 0 = jz L_550
-  _locals 12 a+ a@ a>i _locals 28 a+ @ = 0 = jz L_550
-  _locals 4 a+ @ _locals 28 a+ @ = 0 = jz L_550
-  _locals 8 a+ @ _locals 28 a+ @ <> 0 = jz L_546
+  _locals a@ a>i _locals 28 a+ @ = 0 = jz L_544
+  _locals 12 a+ a@ a>i _locals 28 a+ @ = 0 = jz L_544
+  _locals 4 a+ @ _locals 28 a+ @ = 0 = jz L_544
+  _locals 8 a+ @ _locals 28 a+ @ <> 0 = jz L_540
  
-:: L_550
+:: L_544
  
   0 return
-  jmp L_545
+  jmp L_539
  
-:: L_546
+:: L_540
  
   4 _locals 32 a+ !
-  _locals 12 a+ a@ _locals 32 a+ @ a+ @ _locals 32 a+ @ and 0 <> 0 = jz L_551
+  _locals 12 a+ a@ _locals 32 a+ @ a+ @ _locals 32 a+ @ and 0 <> 0 = jz L_545
   1 _locals 12 a+ a@ 12 a+ !
   0 return
-  jmp L_545
+  jmp L_539
  
-:: L_551
+:: L_545
  
   _locals 4 a+ @ _locals 8 a+ @ * _locals 20 a+ !
-  _locals 12 a+ a@ 4 a+ @ 8 and 0 = 0 = jz L_559
-  jmp L_556
+  _locals 12 a+ a@ 4 a+ @ 8 and 0 = 0 = jz L_553
+  jmp L_550
  
-:: L_555
+:: L_549
  
   _locals 16 a+ @ _locals 36 a+ !
   _locals 36 a+ @ 1 + _locals 16 a+ !
   _locals 24 a+ a@ _locals 36 a+ @ a+ u8@
   __c_putchar drop
  
-:: L_556
+:: L_550
  
-  _locals 16 a+ @ _locals 20 a+ @ u< 0 = jz L_555
+  _locals 16 a+ @ _locals 20 a+ @ u< 0 = jz L_549
   _locals 8 a+ @ return
-  jmp L_545
+  jmp L_539
  
-:: L_558
+:: L_552
  
   _locals 20 a+ @ _locals 16 a+ @ - _locals 40 a+ !
-  _locals 40 a+ @ 16384 u<= 0 = jz L_562
+  _locals 40 a+ @ 16384 u<= 0 = jz L_556
   16384 _locals 48 a+ !
-  jmp L_563
+  jmp L_557
  
-:: L_562
+:: L_556
  
   _locals 40 a+ @ _locals 48 a+ !
  
-:: L_563
+:: L_557
  
   _locals 48 a+ @ _locals 44 a+ !
   _locals 12 a+ a@ @
@@ -2716,24 +2698,24 @@ fn __c_fwrite ( p0 :a p1 :i p2 :i p3 :a -> :i )
   _locals 44 a+ @
   __c_fswrite _locals 52 a+ !
   _locals 52 a+ @ _locals 36 a+ !
-  _locals 36 a+ @ 0 > 0 = jz L_564
+  _locals 36 a+ @ 0 > 0 = jz L_558
   1 _locals 12 a+ a@ 12 a+ !
-  jmp L_560
+  jmp L_554
  
-:: L_564
+:: L_558
  
   _locals 24 a+ a@ _locals 36 a+ @ a+ _locals 24 a+ a!
   _locals 16 a+ @ _locals 36 a+ @ + _locals 16 a+ !
  
-:: L_559
+:: L_553
  
-  _locals 16 a+ @ _locals 20 a+ @ u< 0 = jz L_558
+  _locals 16 a+ @ _locals 20 a+ @ u< 0 = jz L_552
  
-:: L_560
+:: L_554
  
   _locals 16 a+ @ _locals 4 a+ @ u/ return
  
-:: L_545
+:: L_539
  
   0
 end
@@ -2744,91 +2726,91 @@ fn __c_fseek ( p0 :a p1 :i p2 :i -> :i )
   p1 _locals 4 a+ !
   p2 _locals 8 a+ !
   _locals a@ _locals a!
-  _locals a@ a>i 0 = 0 = jz L_570
+  _locals a@ a>i 0 = 0 = jz L_564
   _locals a@ 4 a+ @ _locals 20 a+ !
   0 _locals 24 a+ !
-  _locals 20 a+ @ 8 and _locals 24 a+ @ <> 0 = jz L_570
-  _locals 20 a+ @ 1 and _locals 24 a+ @ <> 0 = jz L_567
+  _locals 20 a+ @ 8 and _locals 24 a+ @ <> 0 = jz L_564
+  _locals 20 a+ @ 1 and _locals 24 a+ @ <> 0 = jz L_561
  
-:: L_570
+:: L_564
  
   -1 return
+  jmp L_560
+ 
+:: L_561
+ 
+  _locals 8 a+ @ 0 <> 0 = jz L_565
+  _locals 4 a+ @ _locals 12 a+ !
   jmp L_566
  
-:: L_567
+:: L_565
  
-  _locals 8 a+ @ 0 <> 0 = jz L_571
-  _locals 4 a+ @ _locals 12 a+ !
-  jmp L_572
- 
-:: L_571
- 
-  _locals 8 a+ @ 1 <> 0 = jz L_573
+  _locals 8 a+ @ 1 <> 0 = jz L_567
   _locals a@ @
   __c_fspos _locals 32 a+ !
   _locals 32 a+ @ _locals 28 a+ !
+  _locals 28 a+ @ 0 >= 0 = jz L_569
+  -1 return
+  jmp L_560
+ 
+:: L_569
+ 
+  _locals 28 a+ @ _locals 4 a+ @ + _locals 12 a+ !
+  _locals a@ 16 a+ @ -1 = 0 = jz L_568
+  _locals 12 a+ @ 1 - _locals 12 a+ !
+  jmp L_568
+ 
+:: L_567
+ 
+  _locals 8 a+ @ 2 <> 0 = jz L_573
+  _locals a@ @
+  __c_fssize _locals 32 a+ !
+  _locals 32 a+ @ _locals 28 a+ !
   _locals 28 a+ @ 0 >= 0 = jz L_575
   -1 return
-  jmp L_566
+  jmp L_560
  
 :: L_575
  
   _locals 28 a+ @ _locals 4 a+ @ + _locals 12 a+ !
-  _locals a@ 16 a+ @ -1 = 0 = jz L_574
-  _locals 12 a+ @ 1 - _locals 12 a+ !
   jmp L_574
  
 :: L_573
  
-  _locals 8 a+ @ 2 <> 0 = jz L_579
-  _locals a@ @
-  __c_fssize _locals 32 a+ !
-  _locals 32 a+ @ _locals 28 a+ !
-  _locals 28 a+ @ 0 >= 0 = jz L_581
-  -1 return
-  jmp L_566
- 
-:: L_581
- 
-  _locals 28 a+ @ _locals 4 a+ @ + _locals 12 a+ !
-  jmp L_580
- 
-:: L_579
- 
   22 errno !
   -1 return
-  jmp L_566
- 
-:: L_580
- 
+  jmp L_560
  
 :: L_574
  
  
-:: L_572
+:: L_568
  
-  _locals 12 a+ @ 0 >= 0 = jz L_583
+ 
+:: L_566
+ 
+  _locals 12 a+ @ 0 >= 0 = jz L_577
   22 errno !
   -1 return
-  jmp L_566
+  jmp L_560
  
-:: L_583
+:: L_577
  
   _locals a@ @
   _locals 12 a+ @
   __c_fsseek _locals 28 a+ !
-  _locals 28 a+ @ 0 >= 0 = jz L_585
+  _locals 28 a+ @ 0 >= 0 = jz L_579
   1 _locals a@ 12 a+ !
   -1 return
-  jmp L_566
+  jmp L_560
  
-:: L_585
+:: L_579
  
   -1 _locals a@ 16 a+ !
   0 _locals a@ 8 a+ !
   0 return
  
-:: L_566
+:: L_560
  
   0
 end
@@ -2837,37 +2819,37 @@ fn __c_ftell ( p0 :a -> :i )
   var _locals :bytes 24
   p0 _locals a!
   _locals a@ _locals a!
-  _locals a@ a>i 0 = 0 = jz L_591
+  _locals a@ a>i 0 = 0 = jz L_585
   _locals a@ 4 a+ @ _locals 12 a+ !
   0 _locals 16 a+ !
-  _locals 12 a+ @ 8 and _locals 16 a+ @ <> 0 = jz L_591
-  _locals 12 a+ @ 1 and _locals 16 a+ @ <> 0 = jz L_588
+  _locals 12 a+ @ 8 and _locals 16 a+ @ <> 0 = jz L_585
+  _locals 12 a+ @ 1 and _locals 16 a+ @ <> 0 = jz L_582
  
-:: L_591
+:: L_585
  
   -1 return
-  jmp L_587
+  jmp L_581
  
-:: L_588
+:: L_582
  
   _locals a@ @
   __c_fspos _locals 20 a+ !
   _locals 20 a+ @ _locals 4 a+ !
-  _locals 4 a+ @ 0 >= 0 = jz L_592
+  _locals 4 a+ @ 0 >= 0 = jz L_586
   -1 return
-  jmp L_587
+  jmp L_581
  
-:: L_592
+:: L_586
  
-  _locals a@ 16 a+ @ -1 = 0 = jz L_594
-  _locals 4 a+ @ 0 <= 0 = jz L_594
+  _locals a@ 16 a+ @ -1 = 0 = jz L_588
+  _locals 4 a+ @ 0 <= 0 = jz L_588
   _locals 4 a+ @ 1 - _locals 4 a+ !
  
-:: L_594
+:: L_588
  
   _locals 4 a+ @ return
  
-:: L_587
+:: L_581
  
   0
 end
@@ -2875,36 +2857,36 @@ end
 fn rewind ( p0 :a )
   var _locals :bytes 4
   p0 _locals a!
-  _locals a@ a>i 0 = 0 = jz L_597
+  _locals a@ a>i 0 = 0 = jz L_591
   _locals a@
   0
   0
   __c_fseek drop
   0 _locals a@ 12 a+ !
  
-:: L_597
+:: L_591
  
  
-:: L_596
+:: L_590
  
 end
 
 fn feof ( p0 :a -> :i )
   var _locals :bytes 8
   p0 _locals a!
-  _locals a@ a>i 0 = 0 = jz L_601
+  _locals a@ a>i 0 = 0 = jz L_595
   _locals a@ 8 a+ @ _locals 4 a+ !
-  jmp L_602
+  jmp L_596
  
-:: L_601
+:: L_595
  
   0 _locals 4 a+ !
  
-:: L_602
+:: L_596
  
   _locals 4 a+ @ return
  
-:: L_599
+:: L_593
  
   0
 end
@@ -2912,19 +2894,19 @@ end
 fn ferror ( p0 :a -> :i )
   var _locals :bytes 8
   p0 _locals a!
-  _locals a@ a>i 0 = 0 = jz L_605
+  _locals a@ a>i 0 = 0 = jz L_599
   _locals a@ 12 a+ @ _locals 4 a+ !
-  jmp L_606
+  jmp L_600
  
-:: L_605
+:: L_599
  
   0 _locals 4 a+ !
  
-:: L_606
+:: L_600
  
   _locals 4 a+ @ return
  
-:: L_603
+:: L_597
  
   0
 end
@@ -2932,14 +2914,14 @@ end
 fn clearerr ( p0 :a )
   var _locals :bytes 4
   p0 _locals a!
-  _locals a@ a>i 0 = 0 = jz L_608
+  _locals a@ a>i 0 = 0 = jz L_602
   0 _locals a@ 8 a+ !
   0 _locals a@ 12 a+ !
  
-:: L_608
+:: L_602
  
  
-:: L_607
+:: L_601
  
 end
 
@@ -2947,11 +2929,11 @@ fn __c_remove ( p0 :a -> :i )
   var _locals :bytes 12
   p0 _locals a!
   _locals a@ _locals a!
-  _locals a@ a>i 0 <> 0 = jz L_611
+  _locals a@ a>i 0 <> 0 = jz L_605
   -1 return
-  jmp L_610
+  jmp L_604
  
-:: L_611
+:: L_605
  
   _locals a@
   __c_strlen _locals 4 a+ !
@@ -2960,7 +2942,7 @@ fn __c_remove ( p0 :a -> :i )
   __c_fsdelete _locals 8 a+ !
   _locals 8 a+ @ return
  
-:: L_610
+:: L_604
  
   0
 end
@@ -2972,15 +2954,15 @@ fn __c_rename ( p0 :a p1 :a -> :i )
   _locals a@ _locals a!
   _locals 4 a+ a@ _locals 4 a+ a!
   0 _locals 8 a+ !
-  _locals a@ a>i _locals 8 a+ @ = 0 = jz L_616
-  _locals 4 a+ a@ a>i _locals 8 a+ @ <> 0 = jz L_614
+  _locals a@ a>i _locals 8 a+ @ = 0 = jz L_610
+  _locals 4 a+ a@ a>i _locals 8 a+ @ <> 0 = jz L_608
  
-:: L_616
+:: L_610
  
   -1 return
-  jmp L_613
+  jmp L_607
  
-:: L_614
+:: L_608
  
   _locals a@
   __c_strlen _locals 12 a+ !
@@ -2993,7 +2975,7 @@ fn __c_rename ( p0 :a p1 :a -> :i )
   __c_fsrename _locals 20 a+ !
   _locals 20 a+ @ return
  
-:: L_613
+:: L_607
  
   0
 end
@@ -3002,26 +2984,26 @@ fn perror ( p0 :a )
   var _locals :bytes 16
   p0 _locals a!
   _locals a@ _locals 4 a+ a!
-  _locals 4 a+ a@ a>i 0 = 0 = jz L_618
-  _locals 4 a+ a@ i8@ 0 = 0 = jz L_618
+  _locals 4 a+ a@ a>i 0 = 0 = jz L_612
+  _locals 4 a+ a@ i8@ 0 = 0 = jz L_612
   __c_iob 40 a+
-  L_621
+  L_615
   _locals a@
   errno @
   _locals 12 a+ ! _locals 8 a+ a! _locals 8 a+ fprintf drop
-  jmp L_619
+  jmp L_613
  
-:: L_618
+:: L_612
  
   __c_iob 40 a+
-  L_623
+  L_617
   errno @
   _locals 8 a+ ! _locals 8 a+ fprintf drop
  
-:: L_619
+:: L_613
  
  
-:: L_617
+:: L_611
  
 end
 
@@ -3037,7 +3019,7 @@ fn __c_fmt_emit_file ( p0 :i p1 :a )
   _locals 8 a+ a@ 8 a+ _locals 12 a+ a!
   _locals 12 a+ a@ @ 1 + _locals 12 a+ a@ !
  
-:: L_624
+:: L_618
  
 end
 
@@ -3052,7 +3034,7 @@ fn __c_fmt_emit_buf ( p0 :i p1 :a )
   _locals 12 a+ @ 1 + _locals 16 a+ a@ !
   _locals i8@ _locals 8 a+ a@ 4 a+ a@ _locals 12 a+ @ a+ i8!
  
-:: L_625
+:: L_619
  
 end
 
@@ -3066,21 +3048,21 @@ fn __c_fmt_pad ( p0 :a p1 :a p2 :i p3 :i )
   _locals 4 a+ a@ _locals 4 a+ a!
   _locals 8 a+ @ sext _locals 8 a+ i8!
   _locals 12 a+ @ _locals 12 a+ !
-  jmp L_628
+  jmp L_622
  
-:: L_627
+:: L_621
  
   _locals 8 a+ i8@
   _locals 4 a+ a@
   _locals a@ ( :i :a )
  
-:: L_628
+:: L_622
  
   _locals 12 a+ @ _locals 16 a+ !
   _locals 16 a+ @ 1 - _locals 12 a+ !
-  _locals 16 a+ @ 0 > 0 = jz L_627
+  _locals 16 a+ @ 0 > 0 = jz L_621
  
-:: L_626
+:: L_620
  
 end
 
@@ -3093,38 +3075,38 @@ fn __c_fmt_uint ( p0 :a p1 :i p2 :i p3 :i -> :i )
   _locals a@ _locals a!
   _locals 4 a+ @ _locals 4 a+ !
   _locals 8 a+ @ _locals 8 a+ !
-  _locals 12 a+ @ 0 = 0 = jz L_634
-  L_631 _locals 24 a+ a!
-  jmp L_635
+  _locals 12 a+ @ 0 = 0 = jz L_628
+  L_625 _locals 24 a+ a!
+  jmp L_629
  
-:: L_634
+:: L_628
  
-  L_632 _locals 24 a+ a!
+  L_626 _locals 24 a+ a!
  
-:: L_635
+:: L_629
  
   _locals 24 a+ a@ _locals 20 a+ a!
   0 _locals 16 a+ !
-  _locals 4 a+ @ 0 <> 0 = jz L_639
+  _locals 4 a+ @ 0 <> 0 = jz L_633
   _locals 16 a+ @ _locals 28 a+ !
   _locals 28 a+ @ 1 + _locals 16 a+ !
   48 _locals a@ _locals 28 a+ @ a+ i8!
   _locals 16 a+ @ return
-  jmp L_630
+  jmp L_624
  
-:: L_638
+:: L_632
  
   _locals 16 a+ @ _locals 28 a+ !
   _locals 28 a+ @ 1 + _locals 16 a+ !
   _locals 20 a+ a@ _locals 4 a+ @ _locals 8 a+ @ umod a+ i8@ _locals a@ _locals 28 a+ @ a+ i8!
   _locals 4 a+ @ _locals 8 a+ @ u/ _locals 4 a+ !
  
-:: L_639
+:: L_633
  
-  _locals 4 a+ @ 0 <> 0 = jz L_638
+  _locals 4 a+ @ 0 <> 0 = jz L_632
   _locals 16 a+ @ return
  
-:: L_630
+:: L_624
  
   0
 end
@@ -3139,9 +3121,9 @@ fn __c_vformat ( p0 :a p1 :a p2 :a p3 :a )
   _locals 4 a+ a@ _locals 4 a+ a!
   _locals 8 a+ a@ _locals 8 a+ a!
   _locals 12 a+ a@ _locals 12 a+ a!
-  jmp L_643
+  jmp L_637
  
-:: L_642
+:: L_636
  
   0 _locals 60 a+ !
   0 _locals 68 a+ !
@@ -3150,367 +3132,367 @@ fn __c_vformat ( p0 :a p1 :a p2 :a p3 :a )
   0 _locals 52 a+ !
   -1 _locals 56 a+ !
   0 _locals 80 a+ !
-  _locals 8 a+ a@ i8@ 37 = 0 = jz L_645
+  _locals 8 a+ a@ i8@ 37 = 0 = jz L_639
   _locals 8 a+ a@ _locals 84 a+ a!
   _locals 84 a+ a@ 1 a+ _locals 8 a+ a!
   _locals 84 a+ a@ i8@
   _locals 4 a+ a@
   _locals a@ ( :i :a )
-  jmp L_643
+  jmp L_637
  
-:: L_645
+:: L_639
  
   _locals 8 a+ a@ 1 a+ _locals 8 a+ a!
-  _locals 8 a+ a@ i8@ 37 <> 0 = jz L_650
+  _locals 8 a+ a@ i8@ 37 <> 0 = jz L_644
   37
   _locals 4 a+ a@
   _locals a@ ( :i :a )
   _locals 8 a+ a@ 1 a+ _locals 8 a+ a!
-  jmp L_643
+  jmp L_637
  
-:: L_649
+:: L_643
  
-  _locals 8 a+ a@ i8@ 45 <> 0 = jz L_652
+  _locals 8 a+ a@ i8@ 45 <> 0 = jz L_646
   1 _locals 60 a+ !
-  jmp L_653
+  jmp L_647
  
-:: L_652
+:: L_646
  
-  _locals 8 a+ a@ i8@ 43 <> 0 = jz L_654
+  _locals 8 a+ a@ i8@ 43 <> 0 = jz L_648
   1 _locals 68 a+ !
-  jmp L_655
+  jmp L_649
  
-:: L_654
+:: L_648
  
-  _locals 8 a+ a@ i8@ 32 <> 0 = jz L_656
+  _locals 8 a+ a@ i8@ 32 <> 0 = jz L_650
   1 _locals 76 a+ !
-  jmp L_657
- 
-:: L_656
- 
-  _locals 8 a+ a@ i8@ 48 <> 0 = jz L_658
-  1 _locals 72 a+ !
- 
-:: L_658
- 
- 
-:: L_657
- 
- 
-:: L_655
- 
- 
-:: L_653
- 
-  _locals 8 a+ a@ 1 a+ _locals 8 a+ a!
+  jmp L_651
  
 :: L_650
  
+  _locals 8 a+ a@ i8@ 48 <> 0 = jz L_652
+  1 _locals 72 a+ !
+ 
+:: L_652
+ 
+ 
+:: L_651
+ 
+ 
+:: L_649
+ 
+ 
+:: L_647
+ 
+  _locals 8 a+ a@ 1 a+ _locals 8 a+ a!
+ 
+:: L_644
+ 
   _locals 8 a+ a@ i8@ _locals 84 a+ !
-  _locals 84 a+ @ 45 = 0 = jz L_649
-  _locals 84 a+ @ 43 = 0 = jz L_649
-  _locals 84 a+ @ 32 = 0 = jz L_649
-  _locals 84 a+ @ 48 = 0 = jz L_649
-  _locals 84 a+ @ 35 = 0 = jz L_649
-  _locals 60 a+ @ 0 = 0 = jz L_660
+  _locals 84 a+ @ 45 = 0 = jz L_643
+  _locals 84 a+ @ 43 = 0 = jz L_643
+  _locals 84 a+ @ 32 = 0 = jz L_643
+  _locals 84 a+ @ 48 = 0 = jz L_643
+  _locals 84 a+ @ 35 = 0 = jz L_643
+  _locals 60 a+ @ 0 = 0 = jz L_654
   0 _locals 72 a+ !
  
-:: L_660
+:: L_654
  
-  _locals 8 a+ a@ i8@ 42 <> 0 = jz L_667
+  _locals 8 a+ a@ i8@ 42 <> 0 = jz L_661
   _locals 12 a+ a@ 4 a+ _locals 88 a+ a!
   _locals 88 a+ a@ _locals 12 a+ a!
   _locals 88 a+ a@ -4 a+ @ _locals 52 a+ !
-  _locals 52 a+ @ 0 >= 0 = jz L_664
+  _locals 52 a+ @ 0 >= 0 = jz L_658
   1 _locals 60 a+ !
   0 _locals 52 a+ @ - _locals 52 a+ !
  
-:: L_664
+:: L_658
  
   _locals 8 a+ a@ 1 a+ _locals 8 a+ a!
-  jmp L_663
+  jmp L_657
  
-:: L_666
+:: L_660
  
   10 _locals 52 a+ @ * _locals 8 a+ a@ i8@ 48 - + _locals 52 a+ !
   _locals 8 a+ a@ 1 a+ _locals 8 a+ a!
  
-:: L_667
+:: L_661
  
   _locals 8 a+ a@ i8@
   isdigit _locals 88 a+ !
-  _locals 88 a+ @ 0 <> 0 = jz L_666
+  _locals 88 a+ @ 0 <> 0 = jz L_660
  
-:: L_663
+:: L_657
  
-  _locals 8 a+ a@ i8@ 46 <> 0 = jz L_669
+  _locals 8 a+ a@ i8@ 46 <> 0 = jz L_663
   _locals 8 a+ a@ 1 a+ _locals 8 a+ a!
   0 _locals 56 a+ !
-  _locals 8 a+ a@ i8@ 42 <> 0 = jz L_676
+  _locals 8 a+ a@ i8@ 42 <> 0 = jz L_670
   _locals 12 a+ a@ 4 a+ _locals 88 a+ a!
   _locals 88 a+ a@ _locals 12 a+ a!
   _locals 88 a+ a@ -4 a+ @ _locals 56 a+ !
-  _locals 56 a+ @ 0 >= 0 = jz L_673
+  _locals 56 a+ @ 0 >= 0 = jz L_667
   -1 _locals 56 a+ !
  
-:: L_673
+:: L_667
  
   _locals 8 a+ a@ 1 a+ _locals 8 a+ a!
-  jmp L_672
+  jmp L_666
  
-:: L_675
+:: L_669
  
   10 _locals 56 a+ @ * _locals 8 a+ a@ i8@ 48 - + _locals 56 a+ !
   _locals 8 a+ a@ 1 a+ _locals 8 a+ a!
  
-:: L_676
+:: L_670
  
   _locals 8 a+ a@ i8@
   isdigit _locals 88 a+ !
-  _locals 88 a+ @ 0 <> 0 = jz L_675
+  _locals 88 a+ @ 0 <> 0 = jz L_669
  
-:: L_672
+:: L_666
  
  
-:: L_669
+:: L_663
  
-  _locals 8 a+ a@ i8@ 108 <> 0 = jz L_678
+  _locals 8 a+ a@ i8@ 108 <> 0 = jz L_672
   1 _locals 88 a+ !
   _locals 88 a+ @ _locals 80 a+ !
   _locals 8 a+ a@ _locals 88 a+ @ a+ _locals 8 a+ a!
-  jmp L_679
+  jmp L_673
  
-:: L_678
+:: L_672
  
-  _locals 8 a+ a@ i8@ 104 <> 0 = jz L_680
+  _locals 8 a+ a@ i8@ 104 <> 0 = jz L_674
   _locals 8 a+ a@ 1 a+ _locals 8 a+ a!
  
-:: L_680
+:: L_674
  
  
-:: L_679
+:: L_673
  
   _locals 8 a+ a@ i8@ _locals 64 a+ i8!
-  _locals 64 a+ i8@ 0 <> 0 = jz L_682
-  jmp L_644
+  _locals 64 a+ i8@ 0 <> 0 = jz L_676
+  jmp L_638
  
-:: L_682
+:: L_676
  
   _locals 8 a+ a@ 1 a+ _locals 8 a+ a!
-  _locals 64 a+ i8@ 99 <> 0 = jz L_684
+  _locals 64 a+ i8@ 99 <> 0 = jz L_678
   _locals 12 a+ a@ 4 a+ _locals 92 a+ a!
   _locals 92 a+ a@ _locals 12 a+ a!
   _locals 92 a+ a@ -4 a+ @ sext _locals 88 a+ i8!
-  _locals 60 a+ @ 0 <> 0 = jz L_686
-  _locals 52 a+ @ 1 <= 0 = jz L_686
+  _locals 60 a+ @ 0 <> 0 = jz L_680
+  _locals 52 a+ @ 1 <= 0 = jz L_680
   _locals a@
   _locals 4 a+ a@
   32
   _locals 52 a+ @ 1 -
   __c_fmt_pad
  
-:: L_686
+:: L_680
  
   _locals 88 a+ i8@
   _locals 4 a+ a@
   _locals a@ ( :i :a )
-  _locals 60 a+ @ 0 = 0 = jz L_685
-  _locals 52 a+ @ 1 <= 0 = jz L_685
+  _locals 60 a+ @ 0 = 0 = jz L_679
+  _locals 52 a+ @ 1 <= 0 = jz L_679
   _locals a@
   _locals 4 a+ a@
   32
   _locals 52 a+ @ 1 -
   __c_fmt_pad
-  jmp L_685
+  jmp L_679
  
-:: L_684
+:: L_678
  
-  _locals 64 a+ i8@ 115 <> 0 = jz L_690
+  _locals 64 a+ i8@ 115 <> 0 = jz L_684
   _locals 12 a+ a@ 4 a+ _locals 100 a+ a!
   _locals 100 a+ a@ _locals 12 a+ a!
   _locals 100 a+ a@ -4 a+ a@ _locals 96 a+ a!
   0 _locals 88 a+ !
-  _locals 96 a+ a@ a>i 0 <> 0 = jz L_696
-  L_694 _locals 96 a+ a!
-  jmp L_696
+  _locals 96 a+ a@ a>i 0 <> 0 = jz L_690
+  L_688 _locals 96 a+ a!
+  jmp L_690
  
-:: L_695
+:: L_689
  
   _locals 88 a+ @ 1 + _locals 88 a+ !
  
-:: L_696
+:: L_690
  
   0 _locals 108 a+ !
-  _locals 96 a+ a@ _locals 88 a+ @ a+ i8@ _locals 108 a+ @ = 0 = jz L_698
-  _locals 56 a+ @ _locals 108 a+ @ < 0 = jz L_695
-  _locals 88 a+ @ _locals 56 a+ @ < 0 = jz L_695
+  _locals 96 a+ a@ _locals 88 a+ @ a+ i8@ _locals 108 a+ @ = 0 = jz L_692
+  _locals 56 a+ @ _locals 108 a+ @ < 0 = jz L_689
+  _locals 88 a+ @ _locals 56 a+ @ < 0 = jz L_689
  
-:: L_698
+:: L_692
  
-  _locals 60 a+ @ 0 <> 0 = jz L_699
-  _locals 52 a+ @ _locals 88 a+ @ <= 0 = jz L_699
+  _locals 60 a+ @ 0 <> 0 = jz L_693
+  _locals 52 a+ @ _locals 88 a+ @ <= 0 = jz L_693
   _locals a@
   _locals 4 a+ a@
   32
   _locals 52 a+ @ _locals 88 a+ @ -
   __c_fmt_pad
  
-:: L_699
+:: L_693
  
   0 _locals 92 a+ !
-  jmp L_704
+  jmp L_698
  
-:: L_701
+:: L_695
  
   _locals 96 a+ a@ _locals 92 a+ @ a+ i8@
   _locals 4 a+ a@
   _locals a@ ( :i :a )
  
-:: L_702
+:: L_696
  
   _locals 92 a+ @ 1 + _locals 92 a+ !
  
-:: L_704
+:: L_698
  
-  _locals 92 a+ @ _locals 88 a+ @ < 0 = jz L_701
-  _locals 60 a+ @ 0 = 0 = jz L_691
-  _locals 52 a+ @ _locals 88 a+ @ <= 0 = jz L_691
+  _locals 92 a+ @ _locals 88 a+ @ < 0 = jz L_695
+  _locals 60 a+ @ 0 = 0 = jz L_685
+  _locals 52 a+ @ _locals 88 a+ @ <= 0 = jz L_685
   _locals a@
   _locals 4 a+ a@
   32
   _locals 52 a+ @ _locals 88 a+ @ -
   __c_fmt_pad
-  jmp L_691
+  jmp L_685
  
-:: L_690
+:: L_684
  
   _locals 64 a+ i8@ _locals 88 a+ !
-  _locals 88 a+ @ 100 = 0 = jz L_714
-  _locals 88 a+ @ 105 = 0 = jz L_714
-  _locals 88 a+ @ 117 = 0 = jz L_714
-  _locals 88 a+ @ 120 = 0 = jz L_714
-  _locals 88 a+ @ 88 = 0 = jz L_714
-  _locals 88 a+ @ 111 = 0 = jz L_714
-  _locals 88 a+ @ 112 <> 0 = jz L_707
+  _locals 88 a+ @ 100 = 0 = jz L_708
+  _locals 88 a+ @ 105 = 0 = jz L_708
+  _locals 88 a+ @ 117 = 0 = jz L_708
+  _locals 88 a+ @ 120 = 0 = jz L_708
+  _locals 88 a+ @ 88 = 0 = jz L_708
+  _locals 88 a+ @ 111 = 0 = jz L_708
+  _locals 88 a+ @ 112 <> 0 = jz L_701
  
-:: L_714
+:: L_708
  
   0 _locals 100 a+ i8!
   10 _locals 112 a+ !
-  _locals 64 a+ i8@ 88 <> 0 = jz L_716
+  _locals 64 a+ i8@ 88 <> 0 = jz L_710
   1 _locals 120 a+ !
-  jmp L_717
+  jmp L_711
  
-:: L_716
+:: L_710
  
   0 _locals 120 a+ !
  
-:: L_717
+:: L_711
  
   _locals 120 a+ @ _locals 116 a+ !
   0 _locals 104 a+ !
-  _locals 64 a+ i8@ 112 <> 0 = jz L_718
+  _locals 64 a+ i8@ 112 <> 0 = jz L_712
   _locals 12 a+ a@ 4 a+ _locals 124 a+ a!
   _locals 124 a+ a@ _locals 12 a+ a!
   _locals 124 a+ a@ -4 a+ a@ a>i _locals 108 a+ !
   16 _locals 112 a+ !
-  jmp L_719
+  jmp L_713
  
-:: L_718
+:: L_712
  
   _locals 64 a+ i8@ _locals 124 a+ !
-  _locals 124 a+ @ 100 = 0 = jz L_722
-  _locals 124 a+ @ 105 <> 0 = jz L_720
+  _locals 124 a+ @ 100 = 0 = jz L_716
+  _locals 124 a+ @ 105 <> 0 = jz L_714
  
-:: L_722
+:: L_716
  
-  _locals 80 a+ @ 0 = 0 = jz L_724
+  _locals 80 a+ @ 0 = 0 = jz L_718
   _locals 12 a+ a@ 4 a+ _locals 136 a+ a!
   _locals 136 a+ a@ _locals 12 a+ a!
   _locals 136 a+ a@ -4 a+ @ _locals 132 a+ !
-  jmp L_725
+  jmp L_719
  
-:: L_724
+:: L_718
  
   _locals 12 a+ a@ 4 a+ _locals 140 a+ a!
   _locals 140 a+ a@ _locals 12 a+ a!
   _locals 140 a+ a@ -4 a+ @ _locals 132 a+ !
  
-:: L_725
+:: L_719
  
   _locals 132 a+ @ _locals 128 a+ !
-  _locals 128 a+ @ 0 >= 0 = jz L_726
+  _locals 128 a+ @ 0 >= 0 = jz L_720
   45 _locals 100 a+ i8!
   0 _locals 128 a+ @ - _locals 108 a+ !
-  jmp L_721
- 
-:: L_726
- 
-  _locals 68 a+ @ 0 = 0 = jz L_728
-  43 _locals 100 a+ i8!
-  jmp L_729
- 
-:: L_728
- 
-  _locals 76 a+ @ 0 = 0 = jz L_730
-  32 _locals 100 a+ i8!
- 
-:: L_730
- 
- 
-:: L_729
- 
-  _locals 128 a+ @ _locals 108 a+ !
-  jmp L_721
+  jmp L_715
  
 :: L_720
  
-  _locals 80 a+ @ 0 = 0 = jz L_733
+  _locals 68 a+ @ 0 = 0 = jz L_722
+  43 _locals 100 a+ i8!
+  jmp L_723
+ 
+:: L_722
+ 
+  _locals 76 a+ @ 0 = 0 = jz L_724
+  32 _locals 100 a+ i8!
+ 
+:: L_724
+ 
+ 
+:: L_723
+ 
+  _locals 128 a+ @ _locals 108 a+ !
+  jmp L_715
+ 
+:: L_714
+ 
+  _locals 80 a+ @ 0 = 0 = jz L_727
   _locals 12 a+ a@ 4 a+ _locals 132 a+ a!
   _locals 132 a+ a@ _locals 12 a+ a!
   _locals 132 a+ a@ -4 a+ @ _locals 128 a+ !
-  jmp L_734
+  jmp L_728
  
-:: L_733
+:: L_727
  
   _locals 12 a+ a@ 4 a+ _locals 136 a+ a!
   _locals 136 a+ a@ _locals 12 a+ a!
   _locals 136 a+ a@ -4 a+ @ _locals 128 a+ !
  
-:: L_734
+:: L_728
  
   _locals 128 a+ @ _locals 108 a+ !
   _locals 64 a+ i8@ _locals 140 a+ !
-  _locals 140 a+ @ 120 = 0 = jz L_737
-  _locals 140 a+ @ 88 <> 0 = jz L_735
+  _locals 140 a+ @ 120 = 0 = jz L_731
+  _locals 140 a+ @ 88 <> 0 = jz L_729
  
-:: L_737
+:: L_731
  
   16 _locals 112 a+ !
-  jmp L_736
+  jmp L_730
  
-:: L_735
+:: L_729
  
-  _locals 64 a+ i8@ 111 <> 0 = jz L_738
+  _locals 64 a+ i8@ 111 <> 0 = jz L_732
   8 _locals 112 a+ !
  
-:: L_738
+:: L_732
  
  
-:: L_736
+:: L_730
  
  
-:: L_721
+:: L_715
  
  
-:: L_719
+:: L_713
  
-  _locals 108 a+ @ 0 <> 0 = jz L_740
-  _locals 56 a+ @ 0 <> 0 = jz L_740
+  _locals 108 a+ @ 0 <> 0 = jz L_734
+  _locals 56 a+ @ 0 <> 0 = jz L_734
   0 _locals 92 a+ !
-  jmp L_741
+  jmp L_735
  
-:: L_740
+:: L_734
  
   _locals 16 a+
   _locals 108 a+ @
@@ -3519,54 +3501,54 @@ fn __c_vformat ( p0 :a p1 :a p2 :a p3 :a )
   __c_fmt_uint _locals 128 a+ !
   _locals 128 a+ @ _locals 92 a+ !
  
-:: L_741
+:: L_735
  
-  _locals 56 a+ @ _locals 92 a+ @ <= 0 = jz L_742
+  _locals 56 a+ @ _locals 92 a+ @ <= 0 = jz L_736
   _locals 56 a+ @ _locals 92 a+ @ - _locals 104 a+ !
  
-:: L_742
+:: L_736
  
-  _locals 100 a+ i8@ 0 = 0 = jz L_746
+  _locals 100 a+ i8@ 0 = 0 = jz L_740
   1 _locals 128 a+ !
-  jmp L_747
+  jmp L_741
  
-:: L_746
+:: L_740
  
   0 _locals 128 a+ !
  
-:: L_747
+:: L_741
  
-  _locals 64 a+ i8@ 112 <> 0 = jz L_748
+  _locals 64 a+ i8@ 112 <> 0 = jz L_742
   2 _locals 132 a+ !
-  jmp L_749
+  jmp L_743
  
-:: L_748
+:: L_742
  
   0 _locals 132 a+ !
  
-:: L_749
+:: L_743
  
   _locals 92 a+ @ _locals 104 a+ @ + _locals 128 a+ @ + _locals 132 a+ @ + _locals 96 a+ !
   0 _locals 136 a+ !
-  _locals 60 a+ @ _locals 136 a+ @ <> 0 = jz L_750
-  _locals 72 a+ @ _locals 136 a+ @ <> 0 = jz L_750
-  _locals 52 a+ @ _locals 96 a+ @ <= 0 = jz L_750
+  _locals 60 a+ @ _locals 136 a+ @ <> 0 = jz L_744
+  _locals 72 a+ @ _locals 136 a+ @ <> 0 = jz L_744
+  _locals 52 a+ @ _locals 96 a+ @ <= 0 = jz L_744
   _locals a@
   _locals 4 a+ a@
   32
   _locals 52 a+ @ _locals 96 a+ @ -
   __c_fmt_pad
  
-:: L_750
+:: L_744
  
-  _locals 100 a+ i8@ 0 = 0 = jz L_752
+  _locals 100 a+ i8@ 0 = 0 = jz L_746
   _locals 100 a+ i8@
   _locals 4 a+ a@
   _locals a@ ( :i :a )
  
-:: L_752
+:: L_746
  
-  _locals 64 a+ i8@ 112 <> 0 = jz L_754
+  _locals 64 a+ i8@ 112 <> 0 = jz L_748
   48
   _locals 4 a+ a@
   _locals a@ ( :i :a )
@@ -3574,49 +3556,49 @@ fn __c_vformat ( p0 :a p1 :a p2 :a p3 :a )
   _locals 4 a+ a@
   _locals a@ ( :i :a )
  
-:: L_754
+:: L_748
  
   0 _locals 140 a+ !
-  _locals 60 a+ @ _locals 140 a+ @ <> 0 = jz L_756
-  _locals 72 a+ @ _locals 140 a+ @ = 0 = jz L_756
-  _locals 56 a+ @ _locals 140 a+ @ >= 0 = jz L_756
-  _locals 52 a+ @ _locals 96 a+ @ <= 0 = jz L_756
+  _locals 60 a+ @ _locals 140 a+ @ <> 0 = jz L_750
+  _locals 72 a+ @ _locals 140 a+ @ = 0 = jz L_750
+  _locals 56 a+ @ _locals 140 a+ @ >= 0 = jz L_750
+  _locals 52 a+ @ _locals 96 a+ @ <= 0 = jz L_750
   _locals a@
   _locals 4 a+ a@
   48
   _locals 52 a+ @ _locals 96 a+ @ -
   __c_fmt_pad
  
-:: L_756
+:: L_750
  
   _locals a@
   _locals 4 a+ a@
   48
   _locals 104 a+ @
   __c_fmt_pad
-  jmp L_759
+  jmp L_753
  
-:: L_758
+:: L_752
  
   _locals 16 a+ _locals 92 a+ @ a+ i8@
   _locals 4 a+ a@
   _locals a@ ( :i :a )
  
-:: L_759
+:: L_753
  
   _locals 92 a+ @ _locals 144 a+ !
   _locals 144 a+ @ 1 - _locals 92 a+ !
-  _locals 144 a+ @ 0 > 0 = jz L_758
-  _locals 60 a+ @ 0 = 0 = jz L_708
-  _locals 52 a+ @ _locals 96 a+ @ <= 0 = jz L_708
+  _locals 144 a+ @ 0 > 0 = jz L_752
+  _locals 60 a+ @ 0 = 0 = jz L_702
+  _locals 52 a+ @ _locals 96 a+ @ <= 0 = jz L_702
   _locals a@
   _locals 4 a+ a@
   32
   _locals 52 a+ @ _locals 96 a+ @ -
   __c_fmt_pad
-  jmp L_708
+  jmp L_702
  
-:: L_707
+:: L_701
  
   37
   _locals 4 a+ a@
@@ -3625,23 +3607,23 @@ fn __c_vformat ( p0 :a p1 :a p2 :a p3 :a )
   _locals 4 a+ a@
   _locals a@ ( :i :a )
  
-:: L_708
- 
- 
-:: L_691
+:: L_702
  
  
 :: L_685
  
  
-:: L_643
- 
-  _locals 8 a+ a@ i8@ 0 <> 0 = jz L_642
- 
-:: L_644
+:: L_679
  
  
-:: L_641
+:: L_637
+ 
+  _locals 8 a+ a@ i8@ 0 <> 0 = jz L_636
+ 
+:: L_638
+ 
+ 
+:: L_635
  
 end
 
@@ -3651,15 +3633,15 @@ fn vfprintf ( p0 :a p1 :a p2 :a -> :i )
   p1 _locals 4 a+ a!
   p2 _locals 8 a+ a!
   0 _locals 24 a+ !
-  _locals a@ a>i _locals 24 a+ @ = 0 = jz L_766
-  _locals 4 a+ a@ a>i _locals 24 a+ @ <> 0 = jz L_764
+  _locals a@ a>i _locals 24 a+ @ = 0 = jz L_760
+  _locals 4 a+ a@ a>i _locals 24 a+ @ <> 0 = jz L_758
  
-:: L_766
+:: L_760
  
   -1 return
-  jmp L_763
+  jmp L_757
  
-:: L_764
+:: L_758
  
   _locals a@ _locals 12 a+ a!
   0 i>a _locals 16 a+ a!
@@ -3671,7 +3653,7 @@ fn vfprintf ( p0 :a p1 :a p2 :a -> :i )
   __c_vformat
   _locals 20 a+ @ return
  
-:: L_763
+:: L_757
  
   0
 end
@@ -3690,7 +3672,7 @@ fn fprintf ( p0 :a p1 :a p_va :a -> :i )
   _locals 20 a+ @ _locals 12 a+ !
   _locals 12 a+ @ return
  
-:: L_770
+:: L_764
  
   0
 end
@@ -3705,7 +3687,7 @@ fn vprintf ( p0 :a p1 :a -> :i )
   vfprintf _locals 8 a+ !
   _locals 8 a+ @ return
  
-:: L_771
+:: L_765
  
   0
 end
@@ -3723,7 +3705,7 @@ fn __c_printf ( p0 :a p_va :a -> :i )
   _locals 16 a+ @ _locals 8 a+ !
   _locals 8 a+ @ return
  
-:: L_773
+:: L_767
  
   0
 end
@@ -3735,15 +3717,15 @@ fn vsprintf ( p0 :a p1 :a p2 :a -> :i )
   p2 _locals 8 a+ a!
   _locals a@ _locals a!
   0 _locals 24 a+ !
-  _locals a@ a>i _locals 24 a+ @ = 0 = jz L_778
-  _locals 4 a+ a@ a>i _locals 24 a+ @ <> 0 = jz L_776
+  _locals a@ a>i _locals 24 a+ @ = 0 = jz L_772
+  _locals 4 a+ a@ a>i _locals 24 a+ @ <> 0 = jz L_770
  
-:: L_778
+:: L_772
  
   -1 return
-  jmp L_775
+  jmp L_769
  
-:: L_776
+:: L_770
  
   0 i>a _locals 12 a+ a!
   _locals a@ _locals 16 a+ a!
@@ -3756,7 +3738,7 @@ fn vsprintf ( p0 :a p1 :a p2 :a -> :i )
   0 _locals a@ _locals 20 a+ @ a+ i8!
   _locals 20 a+ @ return
  
-:: L_775
+:: L_769
  
   0
 end
@@ -3775,7 +3757,70 @@ fn sprintf ( p0 :a p1 :a p_va :a -> :i )
   _locals 20 a+ @ _locals 12 a+ !
   _locals 12 a+ @ return
  
-:: L_783
+:: L_777
  
   0
+end
+
+fn frexp ( p0 :f p1 :a -> :f )
+  var _locals :bytes 20
+  p0 _locals f!
+  p1 _locals 4 a+ a!
+  _locals f@ _locals f!
+  0 _locals 8 a+ !
+  0 _locals 12 a+ !
+  _locals f@ L_187 f@ f<> 0 = jz L_779
+  _locals 4 a+ a@ a>i 0 = 0 = jz L_781
+  0 _locals 4 a+ a@ !
+ 
+:: L_781
+ 
+  L_187 f@ return
+  jmp L_778
+ 
+:: L_779
+ 
+  _locals f@ L_187 f@ f< 0 = 0 = jz L_786
+  1 _locals 12 a+ !
+  _locals f@ fnegate _locals f!
+  jmp L_786
+ 
+:: L_785
+ 
+  L_788 f@ _locals f@ f* _locals f!
+  _locals 8 a+ @ 1 + _locals 8 a+ !
+ 
+:: L_786
+ 
+  _locals f@ L_223 f@ f< 0 = 0 = jz L_785
+  jmp L_790
+ 
+:: L_789
+ 
+  L_792 f@ _locals f@ f* _locals f!
+  _locals 8 a+ @ 1 - _locals 8 a+ !
+ 
+:: L_790
+ 
+  _locals f@ L_788 f@ f< 0 = jz L_789
+  _locals 4 a+ a@ a>i 0 = 0 = jz L_793
+  _locals 8 a+ @ _locals 4 a+ a@ !
+ 
+:: L_793
+ 
+  _locals 12 a+ @ 0 = 0 = jz L_796
+  _locals f@ fnegate _locals 16 a+ f!
+  jmp L_797
+ 
+:: L_796
+ 
+  _locals f@ _locals 16 a+ f!
+ 
+:: L_797
+ 
+  _locals 16 a+ f@ return
+ 
+:: L_778
+ 
+  0.0
 end

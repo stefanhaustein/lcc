@@ -18,10 +18,12 @@ typedef unsigned int size_t;
 
 #ifdef __IR4_16X24__
 extern void *__c_malloc32(size_t bytes);
+extern void *__c_realloc32(void *p, size_t bytes);
 #define malloc(bytes) __c_malloc32(bytes)
 extern void free(void *p);
 #else
 extern void *__c_malloc(size_t bytes);
+extern void *__c_realloc(void *p, size_t bytes);
 #define malloc(bytes) __c_malloc(bytes)
 extern void free(void *p);
 #endif
