@@ -15,13 +15,13 @@ fn __c_word_bytes ( -> :i )
 end
 
 fn __c_putchar ( c :i -> :i )
-  c dup xemit
+  c dup emit
 end
 
 fn __c_getchar ( -> :i )
-  xkey
+  key
   dup 13 = if drop 10 then
-  target_arm64 0 = if dup xemit then
+  target_arm64 0 = if dup emit then
 end
 
 fn puts ( s :a -> :i )
@@ -158,14 +158,23 @@ fn __c_fsrename ( oldp :a oldlen :i newp :a newlen :i -> :i )
   oldp oldlen newp newlen fsrename
 end
 
+fn __c_fsstat ( path :a len :i size_out :a mlo_out :a mhi_out :a -> :i )
+  path len fsstat -> var mtime :i32 -> var sz :i32
+  sz 0 i>i32 i32< if -1 return then
+  sz size_out i32!
+  mtime mlo_out i32!
+  0 i>i32 mhi_out i32!
+  0
+end
+
 fn __c_puthex_u ( n :i upper :i )
   var d :i
   n 15 u> if n 4 u>> upper __c_puthex_u then
   n 15 and -> d
   d 10 < if
-    d 48 + xemit
+    d 48 + emit
   else
-    upper if d 55 + xemit else d 87 + xemit then
+    upper if d 55 + emit else d 87 + emit then
   then
 end
 
@@ -185,9 +194,9 @@ fn printf ( fmt :a va :a -> :i )
       fmt u8@ -> c
       c 0 = if cnt return then
       c 37 = if
-        37 xemit cnt 1 + -> cnt
+        37 emit cnt 1 + -> cnt
       else c 99 = if
-        va @ xemit
+        va @ emit
         va wsz a+ -> va
         cnt 1 + -> cnt
       else c 115 = if
@@ -196,7 +205,7 @@ fn printf ( fmt :a va :a -> :i )
           s u8@ -> c
           c 0 <>
         while
-          c xemit
+          c emit
           s 1 a+ -> s
           cnt 1 + -> cnt
         repeat
@@ -218,10 +227,10 @@ fn printf ( fmt :a va :a -> :i )
         va wsz a+ -> va
         cnt 1 + -> cnt
       else
-        37 xemit c xemit cnt 2 + -> cnt
+        37 emit c emit cnt 2 + -> cnt
       then then then then then then then
     else
-      c xemit
+      c emit
       cnt 1 + -> cnt
     then
     fmt 1 a+ -> fmt
