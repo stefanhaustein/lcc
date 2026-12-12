@@ -170,6 +170,22 @@ static int is_i32_op(int op) {
 	return word_bytes == 2 && (optype(op) == I || optype(op) == U) && opsize(op) == 4;
 }
 
+static void emit_int_narrow(int ot, int os) {
+	if (os == 1) {
+		ir4_printf(ot == I ? " sext" : " 255 and");
+	} else if (os == 2 && word_bytes > 2) {
+		if (ot == I) {
+			int sh = (word_bytes - 2) * 8;
+			ir4_printf(" %d << %d >>", sh, sh);
+		} else {
+			ir4_printf(" 65535 and");
+		}
+	} else if (os == 4 && word_bytes > 4) {
+		int sh = (word_bytes - 4) * 8;
+		ir4_printf(ot == I ? " %d << %d >>" : " %d << %d u>>", sh, sh);
+	}
+}
+
 static int node_has_call(Node n) {
 	if (!n) return 0;
 	if (generic(n->op) == CALL) return 1;
@@ -519,11 +535,18 @@ static void emit_node(Node p) {
 		emit_node(p->kids[0]);
 		ir4_printf(" %s", ir4_load_op(op));
 		return;
-	case ASGN:
-		emit_node(p->kids[1]);
+	case ASGN: {
+		Node rhs = p->kids[1];
+		if ((ot == I || ot == U) && os < word_bytes &&
+		    (generic(rhs->op) == CVI || generic(rhs->op) == CVU) &&
+		    opsize(rhs->op) == os && !is_i32_op(rhs->kids[0]->op)) {
+			rhs = rhs->kids[0];
+		}
+		emit_node(rhs);
 		emit_node(p->kids[0]);
 		ir4_printf(" %s", ir4_store_op(op));
 		return;
+	}
 	case ARG: {
 		const char *t, *ld, *st;
 		int sz, al;
@@ -655,10 +678,11 @@ static void emit_node(Node p) {
 			ir4_printf(is_i32_op(p->kids[0]->op) ? " __c_u322a" : " i>a");
 		} else if (is_i32_op(op) && opsize(p->kids[0]->op) < 4) {
 			ir4_printf(" i>i32");
-		} else if (!is_i32_op(op) && word_bytes == 2 && opsize(p->kids[0]->op) == 4) {
-			ir4_printf(" i32>i");
-		} else if (os == 1 && (ot == I)) {
-			ir4_printf(" sext");
+		} else {
+			if (!is_i32_op(op) && word_bytes == 2 && opsize(p->kids[0]->op) == 4)
+				ir4_printf(" i32>i");
+			if ((ot == I || ot == U) && os < word_bytes)
+				emit_int_narrow(ot, os);
 		}
 		return;
 	case CVU:
@@ -673,8 +697,11 @@ static void emit_node(Node p) {
 				ir4_printf(" i>i32");
 			else
 				ir4_printf(" i>u32");
-		} else if (!is_i32_op(op) && word_bytes == 2 && opsize(p->kids[0]->op) == 4) {
-			ir4_printf(" i32>i");
+		} else {
+			if (!is_i32_op(op) && word_bytes == 2 && opsize(p->kids[0]->op) == 4)
+				ir4_printf(" i32>i");
+			if ((ot == I || ot == U) && os < word_bytes)
+				emit_int_narrow(ot, os);
 		}
 		return;
 	case CVP:
