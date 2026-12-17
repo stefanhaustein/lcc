@@ -1,0 +1,5 @@
+build/
+*.o
+*.a
+*.i4o
+.DS_Store
