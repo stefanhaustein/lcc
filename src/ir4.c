@@ -319,25 +319,25 @@ static void I(defconst)(int suffix, int size, Value v) {
 	switch (suffix) {
 	case I:
 		ensure_data_block();
-		if (size == 1) sb_printf(sb, "  %d :i8\n", (int)(signed char)v.i);
-		else if (size == 2) sb_printf(sb, "  %d :i16\n", (int)(short)v.i);
-		else sb_printf(sb, "  %ld :i32\n", (long)v.i);
+		if (size == 1) sb_printf(sb, "  %d:i8\n", (int)(signed char)v.i);
+		else if (size == 2) sb_printf(sb, "  %d:i16\n", (int)(short)v.i);
+		else sb_printf(sb, "  %ld:i32\n", (long)v.i);
 		return;
 	case U:
 		ensure_data_block();
-		if (size == 1) sb_printf(sb, "  %u :i8\n", (unsigned)(unsigned char)v.u);
-		else if (size == 2) sb_printf(sb, "  %u :i16\n", (unsigned)(unsigned short)v.u);
-		else sb_printf(sb, "  %lu :i32\n", (unsigned long)v.u);
+		if (size == 1) sb_printf(sb, "  %u:i8\n", (unsigned)(unsigned char)v.u);
+		else if (size == 2) sb_printf(sb, "  %u:i16\n", (unsigned)(unsigned short)v.u);
+		else sb_printf(sb, "  %lu:i32\n", (unsigned long)v.u);
 		return;
 	case P:
 		ensure_data_block();
-		if (size == 2) sb_printf(sb, "  %lu :i16\n", (unsigned long)v.p);
+		if (size == 2) sb_printf(sb, "  %lu:i16\n", (unsigned long)v.p);
 		else if (size == 3) {
 			unsigned long u = (unsigned long)v.p;
-			sb_printf(sb, "  %u :i8\n  %u :i8\n  %u :i8\n",
+			sb_printf(sb, "  %u:i8\n  %u:i8\n  %u:i8\n",
 			          (unsigned)(u & 0xFF), (unsigned)((u >> 8) & 0xFF),
 			          (unsigned)((u >> 16) & 0xFF));
-		} else sb_printf(sb, "  %lu :i32\n", (unsigned long)v.p);
+		} else sb_printf(sb, "  %lu:i32\n", (unsigned long)v.p);
 		return;
 	case F:
 		if (cur_global && !in_data_block) {
@@ -357,13 +357,13 @@ static void I(defconst)(int suffix, int size, Value v) {
 			unsigned u = 0;
 			ensure_data_block();
 			memcpy(&u, &f, 4);
-			sb_printf(sb, "  %u :i32\n", u);
+			sb_printf(sb, "  %u:i32\n", u);
 		} else {
 			double d = v.d;
 			unsigned *p = (unsigned *)&d;
 			ensure_data_block();
-			sb_printf(sb, "  %u :i32\n", p[swap]);
-			sb_printf(sb, "  %u :i32\n", p[1 - swap]);
+			sb_printf(sb, "  %u:i32\n", p[swap]);
+			sb_printf(sb, "  %u:i32\n", p[1 - swap]);
 		}
 		return;
 	}
@@ -384,7 +384,7 @@ static void I(defstring)(int len, char *str) {
 		else if (c == '\\') sb_append(sb, "\\\\");
 		else if (c == '"') sb_append(sb, "\\\"");
 		else if (c >= 32 && c < 127) sb_printf(sb, "%c", c);
-		else sb_printf(sb, "\"\n  %u :i8\n  \"", (unsigned)c);
+		else sb_printf(sb, "\"\n  %u:i8\n  \"", (unsigned)c);
 	}
 	sb_append(sb, "\"\n");
 }
@@ -459,7 +459,7 @@ static void emit_as_ptr(Node n) {
 		else if (ptr_bytes == 4)
 			vp &= 0xFFFFFFFFUL;
 		if (vp <= 0xFFFFFFFFUL)
-			ir4_printf(" 0x%lx :a", vp);
+			ir4_printf(" 0x%lx:a", vp);
 		else
 			ir4_printf(" %lu i>a", vp);
 	} else {
@@ -502,14 +502,14 @@ static void emit_node(Node p) {
 			else if (ptr_bytes == 4)
 				vp &= 0xFFFFFFFFUL;
 			if (vp <= 0xFFFFFFFFUL)
-				ir4_printf(" 0x%lx :a", vp);
+				ir4_printf(" 0x%lx:a", vp);
 			else
 				ir4_printf(" %lu i>a", vp);
 		} else if (is_i32_op(op)) {
 			if (ot == U)
-				ir4_printf(" %lu :i32", (unsigned long)p->syms[0]->u.c.v.u);
+				ir4_printf(" %lu:i32", (unsigned long)p->syms[0]->u.c.v.u);
 			else
-				ir4_printf(" %ld :i32", (long)p->syms[0]->u.c.v.i);
+				ir4_printf(" %ld:i32", (long)p->syms[0]->u.c.v.i);
 		} else {
 			if (ot == U)
 				ir4_printf(" %lu", (unsigned long)p->syms[0]->u.c.v.u);
@@ -657,7 +657,7 @@ static void emit_node(Node p) {
 			emit_node(p->kids[0]);
 			ir4_printf(" fnegate");
 		} else if (is_i32_op(op)) {
-			ir4_printf(" 0 :i32");
+			ir4_printf(" 0:i32");
 			emit_node(p->kids[0]);
 			ir4_printf(" i32-");
 		} else {
@@ -723,7 +723,7 @@ static void emit_node(Node p) {
 					if (off != 0)
 						ir4_printf(" %ld a+", off);
 				} else {
-					ir4_printf(" %ld :i32 a32+", off);
+					ir4_printf(" %ld:i32 a32+", off);
 				}
 				return;
 			}
@@ -774,12 +774,12 @@ static void emit_node(Node p) {
 					if (off != 0)
 						ir4_printf(" %ld a+", -off);
 				} else {
-					ir4_printf(" %ld :i32 a32+", -off);
+					ir4_printf(" %ld:i32 a32+", -off);
 				}
 				return;
 			}
 			emit_node(p->kids[0]);
-			ir4_printf(" 0 :i32");
+			ir4_printf(" 0:i32");
 			emit_node(idx_n);
 			ir4_printf(" i32- a32+");
 			return;
@@ -1018,8 +1018,8 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 	if (!ret_void) {
 		const char *rt = ir4_type_str(rty);
 		if (strcmp(rt, ":f") == 0) sb_printf(&code_buf, "  0.0\n");
-		else if (strcmp(rt, ":a") == 0) sb_printf(&code_buf, "  0x0 :a\n");
-		else if (strcmp(rt, ":i32") == 0) sb_printf(&code_buf, "  0 :i32\n");
+		else if (strcmp(rt, ":a") == 0) sb_printf(&code_buf, "  0x0:a\n");
+		else if (strcmp(rt, ":i32") == 0) sb_printf(&code_buf, "  0:i32\n");
 		else sb_printf(&code_buf, "  0\n");
 	}
 	sb_printf(&code_buf, "end\n");
@@ -1109,7 +1109,7 @@ static void I(space)(int n) {
 		int i;
 		ensure_data_block();
 		for (i = 0; i < n; i++) {
-			sb_append(sb, "  0 :i8\n");
+			sb_append(sb, "  0:i8\n");
 		}
 	}
 }
