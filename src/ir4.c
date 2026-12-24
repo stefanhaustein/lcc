@@ -452,15 +452,16 @@ static void emit_as_ptr(Node n) {
 		unsigned long vp = (optype(n->op) == P)
 		                       ? (unsigned long)n->syms[0]->u.c.v.p
 		                       : (unsigned long)n->syms[0]->u.c.v.u;
-		if (ptr_bytes == 3) {
+		if (ptr_bytes == 2)
+			vp &= 0xFFFFUL;
+		else if (ptr_bytes == 3)
 			vp &= 0xFFFFFFUL;
-			if (vp == 0)
-				ir4_printf(" 0 i>a");
-			else
-				ir4_printf(" %lu i>u32 __c_u322a", vp);
-		} else {
+		else if (ptr_bytes == 4)
+			vp &= 0xFFFFFFFFUL;
+		if (vp <= 0xFFFFFFFFUL)
+			ir4_printf(" 0x%lx :a", vp);
+		else
 			ir4_printf(" %lu i>a", vp);
-		}
 	} else {
 		emit_node(n);
 		if (optype(n->op) != P)
@@ -494,20 +495,21 @@ static void emit_node(Node p) {
 			emit_float_lit(p->syms[0]->u.c.v.d);
 		} else if (ot == P) {
 			unsigned long vp = (unsigned long)p->syms[0]->u.c.v.p;
-			if (ptr_bytes == 3) {
+			if (ptr_bytes == 2)
+				vp &= 0xFFFFUL;
+			else if (ptr_bytes == 3)
 				vp &= 0xFFFFFFUL;
-				if (vp == 0)
-					ir4_printf(" 0 i>a");
-				else
-					ir4_printf(" 0x%lx :a", vp);
-			} else {
+			else if (ptr_bytes == 4)
+				vp &= 0xFFFFFFFFUL;
+			if (vp <= 0xFFFFFFFFUL)
+				ir4_printf(" 0x%lx :a", vp);
+			else
 				ir4_printf(" %lu i>a", vp);
-			}
 		} else if (is_i32_op(op)) {
 			if (ot == U)
-				ir4_printf(" %lu i>u32", (unsigned long)p->syms[0]->u.c.v.u);
+				ir4_printf(" %lu :i32", (unsigned long)p->syms[0]->u.c.v.u);
 			else
-				ir4_printf(" %ld i>i32", (long)p->syms[0]->u.c.v.i);
+				ir4_printf(" %ld :i32", (long)p->syms[0]->u.c.v.i);
 		} else {
 			if (ot == U)
 				ir4_printf(" %lu", (unsigned long)p->syms[0]->u.c.v.u);
@@ -655,7 +657,7 @@ static void emit_node(Node p) {
 			emit_node(p->kids[0]);
 			ir4_printf(" fnegate");
 		} else if (is_i32_op(op)) {
-			ir4_printf(" 0 i>i32");
+			ir4_printf(" 0 :i32");
 			emit_node(p->kids[0]);
 			ir4_printf(" i32-");
 		} else {
@@ -666,14 +668,13 @@ static void emit_node(Node p) {
 		return;
 	case CVF:
 		emit_node(p->kids[0]);
-		if (ot == I) ir4_printf(is_i32_op(op) ? " f>i i>i32" : " f>i");
-		else if (ot == U) ir4_printf(is_i32_op(op) ? " f>i i>u32" : " f>i");
+		if (ot == I || ot == U)
+			ir4_printf(is_i32_op(op) ? " f>i32" : " f>i");
 		return;
 	case CVI:
 		emit_node(p->kids[0]);
 		if (ot == F) {
-			ir4_printf(os == 4 && word_bytes == 2 && opsize(p->kids[0]->op) == 4
-			      ? " i32>i i>f" : " i>f");
+			ir4_printf(is_i32_op(p->kids[0]->op) ? " i32>f" : " i>f");
 		} else if (ot == P) {
 			ir4_printf(is_i32_op(p->kids[0]->op) ? " __c_u322a" : " i>a");
 		} else if (is_i32_op(op) && opsize(p->kids[0]->op) < 4) {
@@ -688,7 +689,7 @@ static void emit_node(Node p) {
 	case CVU:
 		emit_node(p->kids[0]);
 		if (ot == F) {
-			ir4_printf(" i>f");
+			ir4_printf(is_i32_op(p->kids[0]->op) ? " i32>f" : " i>f");
 		} else if (ot == P) {
 			ir4_printf(is_i32_op(p->kids[0]->op) ? " __c_u322a" : " i>a");
 		} else if (is_i32_op(op) && opsize(p->kids[0]->op) < 4) {
@@ -722,7 +723,7 @@ static void emit_node(Node p) {
 					if (off != 0)
 						ir4_printf(" %ld a+", off);
 				} else {
-					ir4_printf(" %ld i>i32 a32+", off);
+					ir4_printf(" %ld :i32 a32+", off);
 				}
 				return;
 			}
@@ -773,12 +774,12 @@ static void emit_node(Node p) {
 					if (off != 0)
 						ir4_printf(" %ld a+", -off);
 				} else {
-					ir4_printf(" %ld i>i32 a32+", -off);
+					ir4_printf(" %ld :i32 a32+", -off);
 				}
 				return;
 			}
 			emit_node(p->kids[0]);
-			ir4_printf(" 0 i>i32");
+			ir4_printf(" 0 :i32");
 			emit_node(idx_n);
 			ir4_printf(" i32- a32+");
 			return;
@@ -1017,8 +1018,8 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 	if (!ret_void) {
 		const char *rt = ir4_type_str(rty);
 		if (strcmp(rt, ":f") == 0) sb_printf(&code_buf, "  0.0\n");
-		else if (strcmp(rt, ":a") == 0) sb_printf(&code_buf, "  0 i>a\n");
-		else if (strcmp(rt, ":i32") == 0) sb_printf(&code_buf, "  0 i>i32\n");
+		else if (strcmp(rt, ":a") == 0) sb_printf(&code_buf, "  0x0 :a\n");
+		else if (strcmp(rt, ":i32") == 0) sb_printf(&code_buf, "  0 :i32\n");
 		else sb_printf(&code_buf, "  0\n");
 	}
 	sb_printf(&code_buf, "end\n");

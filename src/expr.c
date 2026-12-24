@@ -580,7 +580,7 @@ Tree cast(Tree p, Type type) {
 										p, consttree(1, inttype)), NULL)),
 							simplify(CVU, ssrc,
 								simplify(BAND, src,
-									p, consttree(1, unsignedtype)), NULL));
+									p, consttree(1, src)), NULL));
 					} else
 						p = simplify(CVU, dst, p, NULL);
 					break;

@@ -577,7 +577,7 @@ Tree simplify(int op, Type ty, Tree l, Tree r) {
 				return cnsttree(ty, (long)((char *)l->u.v.p - (char *)r->u.v.p));
 			if (r->op == CNST+I || r->op == CNST+U)
 				return simplify(ADD, ty, l,
-					cnsttree(inttype, r->op == CNST+I ? -r->u.v.i : -(long)r->u.v.u));
+					cnsttree(signedint(r->type), r->op == CNST+I ? -r->u.v.i : -(long)r->u.v.u));
 			if (isaddrop(l->op) && r->op == ADD+I && r->kids[1]->op == CNST+I)
 				/* l - (x + c) => l-c - x */
 				return simplify(SUB, ty,
