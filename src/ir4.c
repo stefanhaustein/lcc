@@ -459,7 +459,7 @@ static void emit_as_ptr(Node n) {
 		else if (ptr_bytes == 4)
 			vp &= 0xFFFFFFFFUL;
 		if (vp <= 0xFFFFFFFFUL)
-			ir4_printf(" 0x%lx:a", vp);
+			ir4_printf(" $%lx:a", vp);
 		else
 			ir4_printf(" %lu i>a", vp);
 	} else {
@@ -502,7 +502,7 @@ static void emit_node(Node p) {
 			else if (ptr_bytes == 4)
 				vp &= 0xFFFFFFFFUL;
 			if (vp <= 0xFFFFFFFFUL)
-				ir4_printf(" 0x%lx:a", vp);
+				ir4_printf(" $%lx:a", vp);
 			else
 				ir4_printf(" %lu i>a", vp);
 		} else if (is_i32_op(op)) {
@@ -1018,7 +1018,7 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 	if (!ret_void) {
 		const char *rt = ir4_type_str(rty);
 		if (strcmp(rt, ":f") == 0) sb_printf(&code_buf, "  0.0\n");
-		else if (strcmp(rt, ":a") == 0) sb_printf(&code_buf, "  0x0:a\n");
+		else if (strcmp(rt, ":a") == 0) sb_printf(&code_buf, "  $0:a\n");
 		else if (strcmp(rt, ":i32") == 0) sb_printf(&code_buf, "  0:i32\n");
 		else sb_printf(&code_buf, "  0\n");
 	}
