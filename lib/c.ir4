@@ -107,7 +107,8 @@ fn __c_abs ( n :i -> :i )
 end
 
 fn __c_fsopen ( path :a len :i mode :i -> :i )
-  path len mode fsopen
+  path len mode fsopen -> var st :i -> var fd :i
+  st 0 < if -1 else fd then
 end
 
 fn __c_fsclose ( fd :i -> :i )
@@ -115,11 +116,13 @@ fn __c_fsclose ( fd :i -> :i )
 end
 
 fn __c_fsread ( fd :i buf :a len :i -> :i )
-  fd buf len fsread
+  fd buf len fsread -> var st :i -> var n :i
+  st 0 < if -1 else n then
 end
 
 fn __c_fswrite ( fd :i buf :a len :i -> :i )
-  fd buf len fswrite
+  fd buf len fswrite -> var st :i -> var n :i
+  st 0 < if -1 else n then
 end
 
 fn __c_fsseek ( fd :i pos :i -> :i )
@@ -127,11 +130,13 @@ fn __c_fsseek ( fd :i pos :i -> :i )
 end
 
 fn __c_fspos ( fd :i -> :i )
-  fd fspos i32>i
+  fd fspos -> var st :i -> var p :i32
+  st 0 < if -1 else p i32>i then
 end
 
 fn __c_fssize ( fd :i -> :i )
-  fd fssize i32>i
+  fd fssize -> var st :i -> var s :i32
+  st 0 < if -1 else s i32>i then
 end
 
 fn __c_fsseek32 ( fd :i pos :i32 -> :i )
@@ -139,11 +144,13 @@ fn __c_fsseek32 ( fd :i pos :i32 -> :i )
 end
 
 fn __c_fspos32 ( fd :i -> :i32 )
-  fd fspos
+  fd fspos -> var st :i -> var p :i32
+  st 0 < if -1 i>i32 else p then
 end
 
 fn __c_fssize32 ( fd :i -> :i32 )
-  fd fssize
+  fd fssize -> var st :i -> var s :i32
+  st 0 < if -1 i>i32 else s then
 end
 
 fn __c_fsflush ( fd :i -> :i )
@@ -159,8 +166,8 @@ fn __c_fsrename ( oldp :a oldlen :i newp :a newlen :i -> :i )
 end
 
 fn __c_fsstat ( path :a len :i size_out :a mlo_out :a mhi_out :a -> :i )
-  path len fsstat -> var mtime :i32 -> var sz :i32
-  sz 0 i>i32 i32< if -1 return then
+  path len fsstat -> var st :i -> var mtime :i32 -> var sz :i32
+  st 0 < if -1 return then
   sz size_out i32!
   mtime mlo_out i32!
   0 i>i32 mhi_out i32!
