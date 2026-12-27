@@ -181,10 +181,6 @@ fn memset ( p0 :a p1 :i p2 :i32 -> :a )
  
   p2 0:i32 i32= jz L_2
   p0 return
- 
-:: L_1
- 
-  $0:a
 end
 
 fn __c_memcpy_l ( p0 :a p1 :a p2 :i32 -> :a )
@@ -224,10 +220,6 @@ fn __c_memcpy_l ( p0 :a p1 :a p2 :i32 -> :a )
  
   p2 0:i32 i32= jz L_9
   p0 return
- 
-:: L_8
- 
-  $0:a
 end
 
 fn __c_memcmp_l ( p0 :a p1 :a p2 :i32 -> :i )
@@ -261,7 +253,6 @@ fn __c_memcmp_l ( p0 :a p1 :a p2 :i32 -> :i )
   __c_memcmp -> l3
   l3 jz L_22
   l3 return
-  jmp L_15
  
 :: L_22
  
@@ -274,19 +265,11 @@ fn __c_memcmp_l ( p0 :a p1 :a p2 :i32 -> :i )
  
   p2 0:i32 i32= jz L_16
   0 return
- 
-:: L_15
- 
-  0
 end
 
 fn strlen ( p0 :a -> :i32 )
   p0
   __c_strlen i>u32 return
- 
-:: L_24
- 
-  0:i32
 end
 
 fn isupper ( p0 :i -> :i )
@@ -305,10 +288,6 @@ fn isupper ( p0 :i -> :i )
 :: L_28
  
   l0 return
- 
-:: L_25
- 
-  0
 end
 
 fn islower ( p0 :i -> :i )
@@ -327,10 +306,6 @@ fn islower ( p0 :i -> :i )
 :: L_32
  
   l0 return
- 
-:: L_29
- 
-  0
 end
 
 fn isalpha ( p0 :i -> :i )
@@ -352,10 +327,6 @@ fn isalpha ( p0 :i -> :i )
 :: L_36
  
   l0 return
- 
-:: L_33
- 
-  0
 end
 
 fn isdigit ( p0 :i -> :i )
@@ -374,10 +345,6 @@ fn isdigit ( p0 :i -> :i )
 :: L_41
  
   l0 return
- 
-:: L_38
- 
-  0
 end
 
 fn isalnum ( p0 :i -> :i )
@@ -399,10 +366,6 @@ fn isalnum ( p0 :i -> :i )
 :: L_45
  
   l0 return
- 
-:: L_42
- 
-  0
 end
 
 fn isxdigit ( p0 :i -> :i )
@@ -430,10 +393,6 @@ fn isxdigit ( p0 :i -> :i )
 :: L_50
  
   l0 return
- 
-:: L_47
- 
-  0
 end
 
 fn isspace ( p0 :i -> :i )
@@ -458,10 +417,6 @@ fn isspace ( p0 :i -> :i )
 :: L_57
  
   l0 return
- 
-:: L_54
- 
-  0
 end
 
 fn iscntrl ( p0 :i -> :i )
@@ -486,10 +441,6 @@ fn iscntrl ( p0 :i -> :i )
 :: L_66
  
   l0 return
- 
-:: L_63
- 
-  0
 end
 
 fn isprint ( p0 :i -> :i )
@@ -508,10 +459,6 @@ fn isprint ( p0 :i -> :i )
 :: L_72
  
   l0 return
- 
-:: L_69
- 
-  0
 end
 
 fn isgraph ( p0 :i -> :i )
@@ -530,10 +477,6 @@ fn isgraph ( p0 :i -> :i )
 :: L_76
  
   l0 return
- 
-:: L_73
- 
-  0
 end
 
 fn ispunct ( p0 :i -> :i )
@@ -552,10 +495,6 @@ fn ispunct ( p0 :i -> :i )
 :: L_80
  
   l0 return
- 
-:: L_77
- 
-  0
 end
 
 fn tolower ( p0 :i -> :i )
@@ -573,10 +512,6 @@ fn tolower ( p0 :i -> :i )
 :: L_84
  
   l0 return
- 
-:: L_81
- 
-  0
 end
 
 fn toupper ( p0 :i -> :i )
@@ -594,10 +529,6 @@ fn toupper ( p0 :i -> :i )
 :: L_88
  
   l0 return
- 
-:: L_85
- 
-  0
 end
 
 fn memchr ( p0 :a p1 :i p2 :i32 -> :a )
@@ -612,7 +543,6 @@ fn memchr ( p0 :a p1 :i p2 :i32 -> :a )
  
   l0 u8@ l1 = jz L_93
   l0 return
-  jmp L_89
  
 :: L_93
  
@@ -623,10 +553,6 @@ fn memchr ( p0 :a p1 :i p2 :i32 -> :a )
  
   p2 0:i32 i32= jz L_90
   $0:a return
- 
-:: L_89
- 
-  $0:a
 end
 
 fn strncmp ( p0 :a p1 :a p2 :i32 -> :i )
@@ -649,13 +575,11 @@ fn strncmp ( p0 :a p1 :a p2 :i32 -> :i )
   l3 i8@ 255 and -> l1
   l0 l1 <> jz L_99
   l0 l1 - return
-  jmp L_95
  
 :: L_99
  
   l0 0 = jz L_101
   0 return
-  jmp L_95
  
 :: L_101
  
@@ -665,10 +589,6 @@ fn strncmp ( p0 :a p1 :a p2 :i32 -> :i )
  
   p2 0:i32 i32= jz L_96
   0 return
- 
-:: L_95
- 
-  0
 end
 
 fn strncpy ( p0 :a p1 :a p2 :i32 -> :a )
@@ -712,10 +632,6 @@ fn strncpy ( p0 :a p1 :a p2 :i32 -> :a )
  
   p2 0:i32 i32= jz L_108
   p0 return
- 
-:: L_103
- 
-  $0:a
 end
 
 fn strcat ( p0 :a p1 :a -> :a )
@@ -750,10 +666,6 @@ fn strcat ( p0 :a p1 :a -> :a )
   l4 l1 i8!
   l4 0 = jz L_115
   p0 return
- 
-:: L_111
- 
-  $0:a
 end
 
 fn strncat ( p0 :a p1 :a p2 :i32 -> :a )
@@ -794,10 +706,6 @@ fn strncat ( p0 :a p1 :a p2 :i32 -> :a )
  
   0 l0 i8!
   p0 return
- 
-:: L_118
- 
-  $0:a
 end
 
 fn strchr ( p0 :a p1 :i -> :a )
@@ -809,22 +717,16 @@ fn strchr ( p0 :a p1 :i -> :a )
  
   p0 i8@ l0 = jz L_131
   p0 return
-  jmp L_126
  
 :: L_131
  
   p0 i8@ 0 = jz L_133
   $0:a return
-  jmp L_126
  
 :: L_133
  
   p0 1 a+ -> p0
   jmp L_127
- 
-:: L_126
- 
-  $0:a
 end
 
 fn strrchr ( p0 :a p1 :i -> :a )
@@ -843,16 +745,11 @@ fn strrchr ( p0 :a p1 :i -> :a )
  
   p0 i8@ 0 = jz L_142
   l1 return
-  jmp L_135
  
 :: L_142
  
   p0 1 a+ -> p0
   jmp L_136
- 
-:: L_135
- 
-  $0:a
 end
 
 fn strstr ( p0 :a p1 :a -> :a )
@@ -863,7 +760,6 @@ fn strstr ( p0 :a p1 :a -> :a )
   strlen -> l0
   l0 0:i32 i32= jz L_148
   p0 return
-  jmp L_144
  
 :: L_147
  
@@ -873,7 +769,6 @@ fn strstr ( p0 :a p1 :a -> :a )
   l0
   strncmp 0 = jz L_150
   p0 return
-  jmp L_144
  
 :: L_150
  
@@ -883,10 +778,6 @@ fn strstr ( p0 :a p1 :a -> :a )
  
   p0 i8@ 0 = jz L_147
   $0:a return
- 
-:: L_144
- 
-  $0:a
 end
 
 fn strtok ( p0 :a p1 :a -> :a )
@@ -903,7 +794,6 @@ fn strtok ( p0 :a p1 :a -> :a )
  
   p0 i8@ 0 = jz L_158
   $0:a return
-  jmp L_152
  
 :: L_157
  
@@ -923,7 +813,6 @@ fn strtok ( p0 :a p1 :a -> :a )
   l0 0 = jz L_161
   p0 strtok_last a!
   $0:a return
-  jmp L_152
  
 :: L_161
  
@@ -957,10 +846,6 @@ fn strtok ( p0 :a p1 :a -> :a )
 :: L_168
  
   l1 return
- 
-:: L_152
- 
-  $0:a
 end
 
 fn calloc ( p0 :i32 p1 :i32 -> :a )
@@ -978,10 +863,6 @@ fn calloc ( p0 :i32 p1 :i32 -> :a )
 :: L_170
  
   l0 return
- 
-:: L_169
- 
-  $0:a
 end
 
 fn labs ( p0 :i32 -> :i32 )
@@ -998,10 +879,6 @@ fn labs ( p0 :i32 -> :i32 )
 :: L_175
  
   l0 return
- 
-:: L_172
- 
-  0:i32
 end
 
 fn atoi ( p0 :a -> :i )
@@ -1009,10 +886,6 @@ fn atoi ( p0 :a -> :i )
   $0:a
   10
   strtol i32>i return
- 
-:: L_176
- 
-  0
 end
 
 fn atol ( p0 :a -> :i32 )
@@ -1020,10 +893,6 @@ fn atol ( p0 :a -> :i32 )
   $0:a
   10
   strtol return
- 
-:: L_177
- 
-  0:i32
 end
 
 fn strtod ( p0 :a p1 :a -> :f )
@@ -1168,7 +1037,6 @@ fn strtod ( p0 :a p1 :a -> :f )
 :: L_209
  
   0.0 return
-  jmp L_178
  
 :: L_207
  
@@ -1253,7 +1121,6 @@ fn strtod ( p0 :a p1 :a -> :f )
 :: L_234
  
   l22 return
-  jmp L_178
  
 :: L_230
  
@@ -1325,17 +1192,10 @@ fn strtod ( p0 :a p1 :a -> :f )
 :: L_252
  
   l29 return
- 
-:: L_178
- 
-  0.0
 end
 
 fn srand ( p0 :i )
   p0 i>u32 rand_state i32!
- 
-:: L_253
- 
 end
 
 fn rand ( -> :i )
@@ -1343,10 +1203,6 @@ fn rand ( -> :i )
   rand_state -> l0
   1103515245:i32 l0 i32@ i32* 12345:i32 i32+ l0 i32!
   l0 i32@ 16 u32>> 32767:i32 i32and i32>i return
- 
-:: L_254
- 
-  0
 end
 
 fn strtol ( p0 :a p1 :a p2 :i -> :i32 )
@@ -1551,7 +1407,6 @@ fn strtol ( p0 :a p1 :a p2 :i -> :i32 )
 :: L_302
  
   l28 return
-  jmp L_255
  
 :: L_298
  
@@ -1566,10 +1421,6 @@ fn strtol ( p0 :a p1 :a p2 :i -> :i32 )
 :: L_305
  
   l29 return
- 
-:: L_255
- 
-  0:i32
 end
 
 fn strtoul ( p0 :a p1 :a p2 :i -> :i32 )
@@ -1753,7 +1604,6 @@ fn strtoul ( p0 :a p1 :a p2 :i -> :i32 )
   0:i32 -> l25
   34 errno !
   l25 i32invert return
-  jmp L_306
  
 :: L_347
  
@@ -1768,10 +1618,6 @@ fn strtoul ( p0 :a p1 :a p2 :i -> :i32 )
 :: L_351
  
   l26 return
- 
-:: L_306
- 
-  0:i32
 end
 
 fn __c_swap ( p0 :a p1 :a p2 :i32 )
@@ -1797,9 +1643,6 @@ fn __c_swap ( p0 :a p1 :a p2 :i32 )
 :: L_354
  
   p2 0:i32 i32= jz L_353
- 
-:: L_352
- 
 end
 
 fn QuickSort ( p0 :a p1 :i p2 :i p3 :i32 p4 :a )
@@ -1896,9 +1739,6 @@ fn QuickSort ( p0 :a p1 :i p2 :i p3 :i32 p4 :a )
 :: L_358
  
   p2 p1 <= jz L_357
- 
-:: L_356
- 
 end
 
 fn qsort ( p0 :a p1 :i32 p2 :i32 p3 :a )
@@ -1913,9 +1753,6 @@ fn qsort ( p0 :a p1 :i32 p2 :i32 p3 :a )
   QuickSort
  
 :: L_378
- 
- 
-:: L_377
  
 end
 
@@ -1972,28 +1809,17 @@ fn bsearch ( p0 :a p1 :a p2 :i32 p3 :i32 p4 :a -> :a )
 :: L_390
  
   l7 return
- 
-:: L_380
- 
-  $0:a
 end
 
 fn abort ( )
   1
   __c_exit
- 
-:: L_391
- 
 end
 
 fn realloc ( p0 :a p1 :i32 -> :a )
   p0
   p1
   __c_realloc32 return
- 
-:: L_392
- 
-  $0:a
 end
 
 fn __c_assert_fail ( p0 :a p1 :a p2 :i )
@@ -2005,17 +1831,10 @@ fn __c_assert_fail ( p0 :a p1 :a p2 :i )
   p2
   _locals 6 a+ ! _locals 3 a+ a! _locals a! _locals fprintf drop
   abort
- 
-:: L_393
- 
 end
 
 fn clock ( -> :i32 )
   0:i32 return
- 
-:: L_396
- 
-  0:i32
 end
 
 fn time ( p0 :a -> :i32 )
@@ -2025,10 +1844,6 @@ fn time ( p0 :a -> :i32 )
 :: L_398
  
   -1:i32 return
- 
-:: L_397
- 
-  0:i32
 end
 
 fn __c_alloc_file ( -> :a )
@@ -2039,7 +1854,6 @@ fn __c_alloc_file ( -> :a )
  
   __c_files 2 a+ l0 i>i32 dup 2 i32<< i32+ 1 i32<< a32+ @ 1 and 0 = jz L_405
   __c_files l0 i>i32 dup 2 i32<< i32+ 1 i32<< a32+ return
-  jmp L_400
  
 :: L_405
  
@@ -2049,10 +1863,6 @@ fn __c_alloc_file ( -> :a )
   l0 1 + -> l0
   l0 16 >= jz L_401
   $0:a return
- 
-:: L_400
- 
-  $0:a
 end
 
 fn __c_parse_mode ( p0 :a p1 :a -> :i )
@@ -2073,7 +1883,6 @@ fn __c_parse_mode ( p0 :a p1 :a -> :i )
 :: L_411
  
   -1 return
-  jmp L_408
  
 :: L_409
  
@@ -2157,7 +1966,6 @@ fn __c_parse_mode ( p0 :a p1 :a -> :i )
 :: L_431
  
   -1 return
-  jmp L_408
  
 :: L_432
  
@@ -2169,10 +1977,6 @@ fn __c_parse_mode ( p0 :a p1 :a -> :i )
  
   l2 p1 !
   l3 return
- 
-:: L_408
- 
-  0
 end
 
 fn __c_fopen ( p0 :a p1 :a -> :a )
@@ -2186,7 +1990,6 @@ fn __c_fopen ( p0 :a p1 :a -> :a )
   p0 $0:a a= jz L_437
   22 errno !
   $0:a return
-  jmp L_436
  
 :: L_437
  
@@ -2196,7 +1999,6 @@ fn __c_fopen ( p0 :a p1 :a -> :a )
   l1 0 < jz L_439
   22 errno !
   $0:a return
-  jmp L_436
  
 :: L_439
  
@@ -2204,7 +2006,6 @@ fn __c_fopen ( p0 :a p1 :a -> :a )
   l0 $0:a a= jz L_441
   12 errno !
   $0:a return
-  jmp L_436
  
 :: L_441
  
@@ -2217,7 +2018,6 @@ fn __c_fopen ( p0 :a p1 :a -> :a )
   l2 0 < jz L_443
   2 errno !
   $0:a return
-  jmp L_436
  
 :: L_443
  
@@ -2227,10 +2027,6 @@ fn __c_fopen ( p0 :a p1 :a -> :a )
   0 l0 6 a+ !
   -1 l0 8 a+ !
   l0 return
- 
-:: L_436
- 
-  $0:a
 end
 
 fn __c_fclose ( p0 :a -> :i )
@@ -2244,7 +2040,6 @@ fn __c_fclose ( p0 :a -> :i )
 :: L_448
  
   -1 return
-  jmp L_445
  
 :: L_446
  
@@ -2267,10 +2062,6 @@ fn __c_fclose ( p0 :a -> :i )
 :: L_453
  
   l3 return
- 
-:: L_445
- 
-  0
 end
 
 fn __c_freopen ( p0 :a p1 :a p2 :a -> :a )
@@ -2280,7 +2071,6 @@ fn __c_freopen ( p0 :a p1 :a p2 :a -> :a )
  
   p2 $0:a a= jz L_455
   $0:a return
-  jmp L_454
  
 :: L_455
  
@@ -2295,7 +2085,6 @@ fn __c_freopen ( p0 :a p1 :a p2 :a -> :a )
  
   p0 $0:a a= jz L_459
   p2 return
-  jmp L_454
  
 :: L_459
  
@@ -2304,7 +2093,6 @@ fn __c_freopen ( p0 :a p1 :a p2 :a -> :a )
   __c_fopen -> l0
   l0 $0:a a= jz L_461
   $0:a return
-  jmp L_454
  
 :: L_461
  
@@ -2315,10 +2103,6 @@ fn __c_freopen ( p0 :a p1 :a p2 :a -> :a )
   0 l0 2 a+ !
   -1 l0 !
   p2 return
- 
-:: L_454
- 
-  $0:a
 end
 
 fn __c_fflush ( p0 :a -> :i )
@@ -2350,13 +2134,11 @@ fn __c_fflush ( p0 :a -> :i )
   l0 1 + -> l0
   l0 16 >= jz L_466
   l1 return
-  jmp L_463
  
 :: L_464
  
   p0 2 a+ @ 8 and jz L_476
   0 return
-  jmp L_463
  
 :: L_476
  
@@ -2364,15 +2146,10 @@ fn __c_fflush ( p0 :a -> :i )
   __c_fsflush 0 < jz L_478
   1 p0 6 a+ !
   -1 return
-  jmp L_463
  
 :: L_478
  
   0 return
- 
-:: L_463
- 
-  0
 end
 
 fn fgetc ( p0 :a -> :i )
@@ -2386,7 +2163,6 @@ fn fgetc ( p0 :a -> :i )
 :: L_483
  
   -1 return
-  jmp L_480
  
 :: L_481
  
@@ -2394,13 +2170,11 @@ fn fgetc ( p0 :a -> :i )
   p0 8 a+ @ -> l2
   -1 p0 8 a+ !
   l2 return
-  jmp L_480
  
 :: L_484
  
   p0 2 a+ @ 8 and jz L_486
   __c_getchar return
-  jmp L_480
  
 :: L_486
  
@@ -2411,22 +2185,16 @@ fn fgetc ( p0 :a -> :i )
   l0 0 < jz L_488
   1 p0 6 a+ !
   -1 return
-  jmp L_480
  
 :: L_488
  
   l0 0 = jz L_490
   1 p0 4 a+ !
   -1 return
-  jmp L_480
  
 :: L_490
  
   _locals u8@ return
- 
-:: L_480
- 
-  0
 end
 
 fn ungetc ( p0 :i p1 :a -> :i )
@@ -2440,17 +2208,12 @@ fn ungetc ( p0 :i p1 :a -> :i )
 :: L_496
  
   -1 return
-  jmp L_492
  
 :: L_493
  
   p0 255 and p1 8 a+ !
   0 p1 4 a+ !
   p1 8 a+ @ return
- 
-:: L_492
- 
-  0
 end
 
 fn fgets ( p0 :a p1 :i p2 :a -> :a )
@@ -2470,7 +2233,6 @@ fn fgets ( p0 :a p1 :i p2 :a -> :a )
 :: L_501
  
   $0:a return
-  jmp L_497
  
 :: L_502
  
@@ -2479,7 +2241,6 @@ fn fgets ( p0 :a p1 :i p2 :a -> :a )
   l0 -1 = jz L_505
   l1 0 = jz L_504
   $0:a return
-  jmp L_497
  
 :: L_505
  
@@ -2500,10 +2261,6 @@ fn fgets ( p0 :a p1 :i p2 :a -> :a )
  
   0 p0 l1 a+ i8!
   p0 return
- 
-:: L_497
- 
-  $0:a
 end
 
 fn fputc ( p0 :i p1 :a -> :i )
@@ -2516,7 +2273,6 @@ fn fputc ( p0 :i p1 :a -> :i )
 :: L_514
  
   -1 return
-  jmp L_511
  
 :: L_512
  
@@ -2524,7 +2280,6 @@ fn fputc ( p0 :i p1 :a -> :i )
   _locals u8@
   __c_putchar drop
   _locals u8@ return
-  jmp L_511
  
 :: L_515
  
@@ -2534,15 +2289,10 @@ fn fputc ( p0 :i p1 :a -> :i )
   __c_fswrite 1 <> jz L_517
   1 p1 6 a+ !
   -1 return
-  jmp L_511
  
 :: L_517
  
   _locals u8@ return
- 
-:: L_511
- 
-  0
 end
 
 fn fputs ( p0 :a p1 :a -> :i )
@@ -2559,7 +2309,6 @@ fn fputs ( p0 :a p1 :a -> :i )
 :: L_522
  
   -1 return
-  jmp L_519
  
 :: L_520
  
@@ -2579,7 +2328,6 @@ fn fputs ( p0 :a p1 :a -> :i )
  
   p0 i8@ 0 = jz L_525
   0 return
-  jmp L_519
  
 :: L_523
  
@@ -2598,10 +2346,6 @@ fn fputs ( p0 :a p1 :a -> :i )
 :: L_530
  
   l4 return
- 
-:: L_519
- 
-  0
 end
 
 fn __c_fread ( p0 :a p1 :i32 p2 :i32 p3 :a -> :i32 )
@@ -2629,14 +2373,12 @@ fn __c_fread ( p0 :a p1 :i32 p2 :i32 p3 :a -> :i32 )
 :: L_536
  
   0:i32 return
-  jmp L_531
  
 :: L_532
  
   p3 2 a+ @ 2 and 0 = jz L_537
   1 p3 6 a+ !
   0:i32 return
-  jmp L_531
  
 :: L_537
  
@@ -2675,7 +2417,6 @@ fn __c_fread ( p0 :a p1 :i32 p2 :i32 p3 :a -> :i32 )
 :: L_545
  
   l0 p1 u32/ return
-  jmp L_531
  
 :: L_548
  
@@ -2717,10 +2458,6 @@ fn __c_fread ( p0 :a p1 :i32 p2 :i32 p3 :a -> :i32 )
 :: L_550
  
   l0 p1 u32/ return
- 
-:: L_531
- 
-  0:i32
 end
 
 fn __c_fwrite ( p0 :a p1 :i32 p2 :i32 p3 :a -> :i32 )
@@ -2746,14 +2483,12 @@ fn __c_fwrite ( p0 :a p1 :i32 p2 :i32 p3 :a -> :i32 )
 :: L_563
  
   0:i32 return
-  jmp L_558
  
 :: L_559
  
   p3 2 a+ @ 4 and 0 = jz L_564
   1 p3 6 a+ !
   0:i32 return
-  jmp L_558
  
 :: L_564
  
@@ -2772,7 +2507,6 @@ fn __c_fwrite ( p0 :a p1 :i32 p2 :i32 p3 :a -> :i32 )
  
   l0 l1 u32>= jz L_568
   p2 return
-  jmp L_558
  
 :: L_571
  
@@ -2808,10 +2542,6 @@ fn __c_fwrite ( p0 :a p1 :i32 p2 :i32 p3 :a -> :i32 )
 :: L_573
  
   l0 p1 u32/ return
- 
-:: L_558
- 
-  0:i32
 end
 
 fn __c_fseek ( p0 :a p1 :i32 p2 :i -> :i )
@@ -2830,7 +2560,6 @@ fn __c_fseek ( p0 :a p1 :i32 p2 :i -> :i )
 :: L_583
  
   -1 return
-  jmp L_579
  
 :: L_580
  
@@ -2845,7 +2574,6 @@ fn __c_fseek ( p0 :a p1 :i32 p2 :i -> :i )
   __c_fspos32 -> l4
   l4 0:i32 i32< jz L_588
   -1 return
-  jmp L_579
  
 :: L_588
  
@@ -2861,7 +2589,6 @@ fn __c_fseek ( p0 :a p1 :i32 p2 :i -> :i )
   __c_fssize32 -> l6
   l6 0:i32 i32< jz L_594
   -1 return
-  jmp L_579
  
 :: L_594
  
@@ -2872,7 +2599,6 @@ fn __c_fseek ( p0 :a p1 :i32 p2 :i -> :i )
  
   22 errno !
   -1 return
-  jmp L_579
  
 :: L_593
  
@@ -2885,7 +2611,6 @@ fn __c_fseek ( p0 :a p1 :i32 p2 :i -> :i )
   l0 0:i32 i32< jz L_596
   22 errno !
   -1 return
-  jmp L_579
  
 :: L_596
  
@@ -2894,17 +2619,12 @@ fn __c_fseek ( p0 :a p1 :i32 p2 :i -> :i )
   __c_fsseek32 0 < jz L_598
   1 p0 6 a+ !
   -1 return
-  jmp L_579
  
 :: L_598
  
   -1 p0 8 a+ !
   0 p0 4 a+ !
   0 return
- 
-:: L_579
- 
-  0
 end
 
 fn __c_ftell ( p0 :a -> :i32 )
@@ -2921,7 +2641,6 @@ fn __c_ftell ( p0 :a -> :i32 )
 :: L_604
  
   -1:i32 return
-  jmp L_600
  
 :: L_601
  
@@ -2929,7 +2648,6 @@ fn __c_ftell ( p0 :a -> :i32 )
   __c_fspos32 -> l0
   l0 0:i32 i32< jz L_605
   -1:i32 return
-  jmp L_600
  
 :: L_605
  
@@ -2940,10 +2658,6 @@ fn __c_ftell ( p0 :a -> :i32 )
 :: L_607
  
   l0 return
- 
-:: L_600
- 
-  0:i32
 end
 
 fn rewind ( p0 :a )
@@ -2955,9 +2669,6 @@ fn rewind ( p0 :a )
   0 p0 6 a+ !
  
 :: L_610
- 
- 
-:: L_609
  
 end
 
@@ -2974,10 +2685,6 @@ fn feof ( p0 :a -> :i )
 :: L_615
  
   l0 return
- 
-:: L_612
- 
-  0
 end
 
 fn ferror ( p0 :a -> :i )
@@ -2993,10 +2700,6 @@ fn ferror ( p0 :a -> :i )
 :: L_619
  
   l0 return
- 
-:: L_616
- 
-  0
 end
 
 fn clearerr ( p0 :a )
@@ -3006,9 +2709,6 @@ fn clearerr ( p0 :a )
  
 :: L_621
  
- 
-:: L_620
- 
 end
 
 fn __c_remove ( p0 :a -> :i )
@@ -3016,7 +2716,6 @@ fn __c_remove ( p0 :a -> :i )
  
   p0 $0:a a= jz L_624
   -1 return
-  jmp L_623
  
 :: L_624
  
@@ -3025,10 +2724,6 @@ fn __c_remove ( p0 :a -> :i )
   p0
   l0 i32>i
   __c_fsdelete return
- 
-:: L_623
- 
-  0
 end
 
 fn __c_rename ( p0 :a p1 :a -> :i )
@@ -3044,7 +2739,6 @@ fn __c_rename ( p0 :a p1 :a -> :i )
 :: L_629
  
   -1 return
-  jmp L_626
  
 :: L_627
  
@@ -3057,10 +2751,6 @@ fn __c_rename ( p0 :a p1 :a -> :i )
   p1
   l2 i32>i
   __c_fsrename return
- 
-:: L_626
- 
-  0
 end
 
 fn perror ( p0 :a )
@@ -3085,9 +2775,6 @@ fn perror ( p0 :a )
  
 :: L_632
  
- 
-:: L_630
- 
 end
 
 fn __c_fmt_emit_file ( p0 :i p1 :a )
@@ -3100,9 +2787,6 @@ fn __c_fmt_emit_file ( p0 :i p1 :a )
   fputc drop
   l0 6 a+ -> l1
   l1 @ 1 + l1 !
- 
-:: L_637
- 
 end
 
 fn __c_fmt_emit_buf ( p0 :i p1 :a )
@@ -3115,9 +2799,6 @@ fn __c_fmt_emit_buf ( p0 :i p1 :a )
   l2 @ -> l1
   l1 1 + l2 !
   p0 l0 3 a+ a@ l1 a+ i8!
- 
-:: L_638
- 
 end
 
 fn __c_fmt_pad ( p0 :a p1 :a p2 :i p3 :i )
@@ -3139,9 +2820,6 @@ fn __c_fmt_pad ( p0 :a p1 :a p2 :i p3 :i )
   p3 -> l0
   l0 1 - -> p3
   l0 0 <= jz L_640
- 
-:: L_639
- 
 end
 
 fn __c_fmt_uint ( p0 :a p1 :i32 p2 :i p3 :i -> :i )
@@ -3170,7 +2848,6 @@ fn __c_fmt_uint ( p0 :a p1 :i32 p2 :i p3 :i -> :i )
   l3 1 + -> l0
   48 p0 l3 a+ i8!
   l0 return
-  jmp L_643
  
 :: L_651
  
@@ -3183,10 +2860,6 @@ fn __c_fmt_uint ( p0 :a p1 :i32 p2 :i p3 :i -> :i )
  
   p1 0:i32 i32= jz L_651
   l0 return
- 
-:: L_643
- 
-  0
 end
 
 fn __c_vformat ( p0 :a p1 :a p2 :a p3 :a )
@@ -3735,9 +3408,6 @@ fn __c_vformat ( p0 :a p1 :a p2 :a p3 :a )
  
 :: L_657
  
- 
-:: L_654
- 
 end
 
 fn vfprintf ( p0 :a p1 :a p2 :a -> :i )
@@ -3750,7 +3420,6 @@ fn vfprintf ( p0 :a p1 :a p2 :a -> :i )
 :: L_779
  
   -1 return
-  jmp L_776
  
 :: L_777
  
@@ -3763,10 +3432,6 @@ fn vfprintf ( p0 :a p1 :a p2 :a -> :i )
   p2
   __c_vformat
   _locals 6 a+ @ return
- 
-:: L_776
- 
-  0
 end
 
 fn fprintf ( p0 :a p1 :a p_va :a -> :i )
@@ -3776,10 +3441,6 @@ fn fprintf ( p0 :a p1 :a p_va :a -> :i )
   p1
   l0
   vfprintf return
- 
-:: L_783
- 
-  0
 end
 
 fn vprintf ( p0 :a p1 :a -> :i )
@@ -3787,10 +3448,6 @@ fn vprintf ( p0 :a p1 :a -> :i )
   p0
   p1
   vfprintf return
- 
-:: L_784
- 
-  0
 end
 
 fn __c_printf ( p0 :a p_va :a -> :i )
@@ -3800,10 +3457,6 @@ fn __c_printf ( p0 :a p_va :a -> :i )
   p0
   l0
   vfprintf return
- 
-:: L_786
- 
-  0
 end
 
 fn vsprintf ( p0 :a p1 :a p2 :a -> :i )
@@ -3817,7 +3470,6 @@ fn vsprintf ( p0 :a p1 :a p2 :a -> :i )
 :: L_791
  
   -1 return
-  jmp L_788
  
 :: L_789
  
@@ -3831,10 +3483,6 @@ fn vsprintf ( p0 :a p1 :a p2 :a -> :i )
   __c_vformat
   0 p0 _locals 6 a+ @ a+ i8!
   _locals 6 a+ @ return
- 
-:: L_788
- 
-  0
 end
 
 fn sprintf ( p0 :a p1 :a p_va :a -> :i )
@@ -3844,10 +3492,6 @@ fn sprintf ( p0 :a p1 :a p_va :a -> :i )
   p1
   l0
   vsprintf return
- 
-:: L_796
- 
-  0
 end
 
 fn frexp ( p0 :f p1 :a -> :f )
@@ -3864,7 +3508,6 @@ fn frexp ( p0 :f p1 :a -> :f )
 :: L_800
  
   0.0 return
-  jmp L_797
  
 :: L_798
  
@@ -3907,8 +3550,4 @@ fn frexp ( p0 :f p1 :a -> :f )
 :: L_814
  
   l2 return
- 
-:: L_797
- 
-  0.0
 end

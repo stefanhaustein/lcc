@@ -1331,6 +1331,98 @@ static void optimize_fn_temps(void) {
 	} while (changed);
 }
 
+static Symbol label_root(Symbol s) {
+	while (s && s->scope == LABELS && s->u.l.equatedto)
+		s = s->u.l.equatedto;
+	return s;
+}
+
+static int node_refs_label(Node n, Symbol lbl) {
+	int g;
+	if (!n) return 0;
+	g = generic(n->op);
+	if (g == JUMP && n->kids[0] && generic(n->kids[0]->op) == ADDRG &&
+	    n->kids[0]->syms[0] == lbl)
+		return 1;
+	if ((g == EQ || g == NE || g == LT || g == LE || g == GT || g == GE) &&
+	    n->syms[0] == lbl)
+		return 1;
+	return 0;
+}
+
+static int label_is_referenced(Symbol lbl) {
+	Code cp;
+	for (cp = codehead.next; cp; cp = cp->next) {
+		if (cp->kind == Gen || cp->kind == Jump || cp->kind == Label) {
+			Node p;
+			for (p = cp->u.forest; p; p = p->link) {
+				if (node_refs_label(p, lbl))
+					return 1;
+			}
+		} else if (cp->kind == Switch) {
+			int i;
+			if (cp->u.swtch.deflab && label_root(cp->u.swtch.deflab) == lbl)
+				return 1;
+			for (i = 0; i < cp->u.swtch.size; i++) {
+				if (cp->u.swtch.labels[i] && label_root(cp->u.swtch.labels[i]) == lbl)
+					return 1;
+			}
+		}
+	}
+	return 0;
+}
+
+/* Strip unreachable JUMPs after RET/JUMP and unreferenced trailing exit labels.
+ * Returns 1 if control cannot fall off the end of the function. */
+static int optimize_fn_tail(void) {
+	Code cp;
+	int dead = 0;
+
+	/* 1. Drop dead JUMP immediately following RET or JUMP (before next LABEL). */
+	for (cp = codehead.next; cp; cp = cp->next) {
+		Node *pp;
+		if (cp->kind != Gen && cp->kind != Jump && cp->kind != Label)
+			continue;
+		pp = &cp->u.forest;
+		while (*pp) {
+			Node q = *pp;
+			int g = generic(q->op);
+			if (g == LABEL) {
+				dead = 0;
+				pp = &q->link;
+			} else if (dead && g == JUMP) {
+				*pp = q->link;
+			} else {
+				if (g == RET || g == JUMP)
+					dead = 1;
+				pp = &q->link;
+			}
+		}
+	}
+
+	/* 2. Drop unreferenced trailing exit LABEL(s). */
+	for (;;) {
+		Node *last_pp = NULL;
+		for (cp = codehead.next; cp; cp = cp->next) {
+			Node *pp;
+			if (cp->kind != Gen && cp->kind != Jump && cp->kind != Label)
+				continue;
+			for (pp = &cp->u.forest; *pp; pp = &(*pp)->link)
+				last_pp = pp;
+		}
+		if (last_pp && *last_pp && generic((*last_pp)->op) == LABEL &&
+		    !label_is_referenced(label_root((*last_pp)->syms[0]))) {
+			*last_pp = NULL;
+			continue;
+		}
+		if (last_pp && *last_pp) {
+			int g = generic((*last_pp)->op);
+			return (g == RET || g == JUMP);
+		}
+		return 0;
+	}
+}
+
 static void I(emit)(Node p) {
 	for (; p; p = p->link) {
 		ir4_printf(" ");
@@ -1352,6 +1444,7 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 	int ret_void = (rty == voidtype || isstruct(rty));
 	int is_va = variadic(f->type);
 	int total_locals;
+	int ends_unreach = 0;
 
 	(void)ncalls;
 	close_global();
@@ -1423,6 +1516,7 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 	icall_spill_pos = 0;
 
 	optimize_fn_temps();
+	ends_unreach = optimize_fn_tail();
 
 	fn_buf.len = 0;
 	if (fn_buf.data) fn_buf.data[0] = '\0';
@@ -1470,7 +1564,7 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 	if (fn_buf.data && fn_buf.len > 0) {
 		sb_append(&code_buf, fn_buf.data);
 	}
-	if (!ret_void) {
+	if (!ret_void && !ends_unreach) {
 		const char *rt = ir4_type_str(rty);
 		if (strcmp(rt, ":f") == 0) sb_printf(&code_buf, "  0.0\n");
 		else if (strcmp(rt, ":a") == 0) sb_printf(&code_buf, "  $0:a\n");
