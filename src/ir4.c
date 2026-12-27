@@ -389,12 +389,26 @@ static void I(segment)(int n) {
 
 static void I(address)(Symbol q, Symbol p, long n) {
 	assert(p->x.eaddr == SCALAR_NONE);
-	if (n == 0) {
-		q->x.name = p->x.name;
+	if (p->scope == GLOBAL || p->sclass == STATIC || p->sclass == EXTERN) {
+		long total = (long)p->x.offset + n;
+		const char *base = ir4_symname(p);
+		if (p->x.offset != 0) {
+			const char *sp = strchr(base, ' ');
+			if (sp) base = stringn(base, (int)(sp - base));
+		}
+		if (total == 0) {
+			q->x.name = (char *)base;
+		} else if (word_bytes == 2 && ptr_bytes == 3 &&
+		           (total < -32768L || total > 32767L)) {
+			q->x.name = stringf("%s %D:i32 a32+", base, total);
+		} else {
+			q->x.name = stringf("%s %D a+", base, total);
+		}
+		q->x.offset = (int)total;
 	} else {
-		q->x.name = stringf("%s %D a+", ir4_symname(p), n);
+		q->x.offset = p->x.offset + (int)n;
+		q->x.name = stringd(q->x.offset);
 	}
-	q->x.offset = p->x.offset + n;
 	q->x.eaddr = SCALAR_NONE;
 }
 
