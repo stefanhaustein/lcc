@@ -221,10 +221,27 @@ static int scalar_op_matches(Type ty, int op) {
 	return 0;
 }
 
+static int is_val_cmp(Node n) {
+	int g;
+	if (!n || n->syms[0] != NULL) return 0;
+	g = generic(n->op);
+	return g == EQ || g == NE || g == LT || g == LE || g == GT || g == GE;
+}
+
+static int node_val_size(Node n) {
+	return is_val_cmp(n) ? word_bytes : opsize(n->op);
+}
+
+static int node_is_i32(Node n) {
+	return !is_val_cmp(n) && is_i32_op(n->op);
+}
+
 static int rhs_already_narrowed(Node rhs, int sot, int sos) {
 	int g = generic(rhs->op);
 	int rot = optype(rhs->op);
 	int ros = opsize(rhs->op);
+	if (is_val_cmp(rhs))
+		return 1;
 	if (g == CNST) {
 		if (sot == U) {
 			unsigned long maxv = (sos == 1) ? 0xFFUL : 0xFFFFUL;
@@ -300,8 +317,11 @@ static int node_has_call(Node n) {
 
 static int is_branch_or_label(Node n) {
 	int g = generic(n->op);
-	return g == LABEL || g == JUMP ||
-	       g == EQ || g == NE || g == LT || g == LE || g == GT || g == GE;
+	if (g == LABEL || g == JUMP)
+		return 1;
+	if (g == EQ || g == NE || g == LT || g == LE || g == GT || g == GE)
+		return n->syms[0] != NULL;
+	return 0;
 }
 
 static int has_call_before_branch(Node q) {
@@ -872,36 +892,36 @@ static void emit_node(Node p) {
 	case CVI:
 		emit_node(p->kids[0]);
 		if (ot == F) {
-			ir4_printf(is_i32_op(p->kids[0]->op) ? " i32>f" : " i>f");
+			ir4_printf(node_is_i32(p->kids[0]) ? " i32>f" : " i>f");
 		} else if (ot == P) {
-			ir4_printf(is_i32_op(p->kids[0]->op) ? " __c_u322a" : " i>a");
-		} else if (is_i32_op(op) && opsize(p->kids[0]->op) < 4) {
+			ir4_printf(node_is_i32(p->kids[0]) ? " __c_u322a" : " i>a");
+		} else if (is_i32_op(op) && node_val_size(p->kids[0]) < 4) {
 			ir4_printf(" i>i32");
 		} else {
-			if (!is_i32_op(op) && word_bytes == 2 && opsize(p->kids[0]->op) == 4)
+			if (!is_i32_op(op) && word_bytes == 2 && node_val_size(p->kids[0]) == 4)
 				ir4_printf(" i32>i");
 			if ((ot == I || ot == U) && os < word_bytes &&
-			    (is_i32_op(p->kids[0]->op) || !rhs_already_narrowed(p->kids[0], ot, os)))
+			    (node_is_i32(p->kids[0]) || !rhs_already_narrowed(p->kids[0], ot, os)))
 				emit_int_narrow(ot, os);
 		}
 		return;
 	case CVU:
 		emit_node(p->kids[0]);
 		if (ot == F) {
-			ir4_printf(is_i32_op(p->kids[0]->op) ? " i32>f" : " i>f");
+			ir4_printf(node_is_i32(p->kids[0]) ? " i32>f" : " i>f");
 		} else if (ot == P) {
-			ir4_printf(is_i32_op(p->kids[0]->op) ? " __c_u322a" : " i>a");
-		} else if (is_i32_op(op) && opsize(p->kids[0]->op) < 4) {
+			ir4_printf(node_is_i32(p->kids[0]) ? " __c_u322a" : " i>a");
+		} else if (is_i32_op(op) && node_val_size(p->kids[0]) < 4) {
 			if (generic(p->kids[0]->op) == SUB &&
 			    is_ptr_val(p->kids[0]->kids[0]) && is_ptr_val(p->kids[0]->kids[1]))
 				ir4_printf(" i>i32");
 			else
 				ir4_printf(" i>u32");
 		} else {
-			if (!is_i32_op(op) && word_bytes == 2 && opsize(p->kids[0]->op) == 4)
+			if (!is_i32_op(op) && word_bytes == 2 && node_val_size(p->kids[0]) == 4)
 				ir4_printf(" i32>i");
 			if ((ot == I || ot == U) && os < word_bytes &&
-			    (is_i32_op(p->kids[0]->op) || !rhs_already_narrowed(p->kids[0], ot, os)))
+			    (node_is_i32(p->kids[0]) || !rhs_already_narrowed(p->kids[0], ot, os)))
 				emit_int_narrow(ot, os);
 		}
 		return;
@@ -1067,6 +1087,46 @@ static void emit_node(Node p) {
 		else ir4_printf(ot == U ? " u>>" : " >>");
 		return;
 	case EQ: case NE: case LT: case LE: case GT: case GE:
+		if (p->syms[0] == NULL) {
+			if (ot == P || (ptr_bytes == 3 && os == 3) ||
+			    (ptr_bytes == 3 && (is_ptr_val(p->kids[0]) || is_ptr_val(p->kids[1])) &&
+			     is_ptr_or_null_cnst(p->kids[0]) && is_ptr_or_null_cnst(p->kids[1]))) {
+				emit_as_ptr(p->kids[0]);
+				emit_as_ptr(p->kids[1]);
+				if (g == EQ) ir4_printf(" a=");
+				else if (g == NE) ir4_printf(" a<>");
+				else if (g == LT) ir4_printf(" a<");
+				else if (g == GT) ir4_printf(" a>");
+				else if (g == LE) ir4_printf(" a<=");
+				else if (g == GE) ir4_printf(" a>=");
+				return;
+			}
+			emit_node(p->kids[0]);
+			emit_node(p->kids[1]);
+			if (ot == F) {
+				if (g == EQ) ir4_printf(" f=");
+				else if (g == NE) ir4_printf(" f<>");
+				else if (g == LT) ir4_printf(" f<");
+				else if (g == GT) ir4_printf(" f>");
+				else if (g == LE) ir4_printf(" f<=");
+				else if (g == GE) ir4_printf(" f>=");
+			} else if (is_i32_op(op)) {
+				if (g == EQ) ir4_printf(" i32=");
+				else if (g == NE) ir4_printf(" i32<>");
+				else if (g == LT) ir4_printf(ot == U ? " u32<" : " i32<");
+				else if (g == GT) ir4_printf(ot == U ? " u32>" : " i32>");
+				else if (g == LE) ir4_printf(ot == U ? " u32<=" : " i32<=");
+				else if (g == GE) ir4_printf(ot == U ? " u32>=" : " i32>=");
+			} else {
+				if (g == EQ) ir4_printf(" =");
+				else if (g == NE) ir4_printf(" <>");
+				else if (g == LT) ir4_printf(ot == U ? " u<" : " <");
+				else if (g == GT) ir4_printf(ot == U ? " u>" : " >");
+				else if (g == LE) ir4_printf(ot == U ? " u<=" : " <=");
+				else if (g == GE) ir4_printf(ot == U ? " u>=" : " >=");
+			}
+			return;
+		}
 		if (ot == P || (ptr_bytes == 3 && os == 3) ||
 		    (ptr_bytes == 3 && (is_ptr_val(p->kids[0]) || is_ptr_val(p->kids[1])) &&
 		     is_ptr_or_null_cnst(p->kids[0]) && is_ptr_or_null_cnst(p->kids[1]))) {
@@ -1076,8 +1136,8 @@ static void emit_node(Node p) {
 			else if (g == NE) ir4_printf(" a= jz %s", ir4_symname(p->syms[0]));
 			else if (g == LE) ir4_printf(" a> jz %s", ir4_symname(p->syms[0]));
 			else if (g == GE) ir4_printf(" a< jz %s", ir4_symname(p->syms[0]));
-			else if (g == LT) ir4_printf(" a< 0 = jz %s", ir4_symname(p->syms[0]));
-			else if (g == GT) ir4_printf(" a> 0 = jz %s", ir4_symname(p->syms[0]));
+			else if (g == LT) ir4_printf(" a>= jz %s", ir4_symname(p->syms[0]));
+			else if (g == GT) ir4_printf(" a<= jz %s", ir4_symname(p->syms[0]));
 			return;
 		}
 		if (ot != F && !is_i32_op(op) && g == EQ) {
@@ -1222,7 +1282,7 @@ static Node *find_leftmost_slot(Node *slot, Symbol target, Node expr, int has_ca
 		    (ptr_bytes == 3 && (is_ptr_val(n->kids[0]) || is_ptr_val(n->kids[1])) &&
 		     is_ptr_or_null_cnst(n->kids[0]) && is_ptr_or_null_cnst(n->kids[1])))
 			return find_leftmost_slot(&n->kids[0], target, expr, has_call);
-		if (ot != F && !is_i32_op(op) && g == EQ && is_int_zero(n->kids[0]))
+		if (n->syms[0] && ot != F && !is_i32_op(op) && g == EQ && is_int_zero(n->kids[0]))
 			return find_leftmost_slot(&n->kids[1], target, expr, has_call);
 		return find_leftmost_slot(&n->kids[0], target, expr, has_call);
 	default:
@@ -1525,9 +1585,181 @@ static int try_coalesce_join_copy(Code cp, Node *pp) {
 	return 1;
 }
 
+static int node_refs_label(Node n, Symbol lbl) {
+	int g;
+	if (!n) return 0;
+	g = generic(n->op);
+	if (g == JUMP && n->kids[0] && generic(n->kids[0]->op) == ADDRG &&
+	    label_root(n->kids[0]->syms[0]) == lbl)
+		return 1;
+	if ((g == EQ || g == NE || g == LT || g == LE || g == GT || g == GE) &&
+	    n->syms[0] && label_root(n->syms[0]) == lbl)
+		return 1;
+	return 0;
+}
+
+static int count_label_refs(Symbol lbl) {
+	Code cp;
+	int cnt = 0;
+	for (cp = codehead.next; cp; cp = cp->next) {
+		if (cp->kind == Gen || cp->kind == Jump || cp->kind == Label) {
+			Node p;
+			for (p = cp->u.forest; p; p = p->link) {
+				if (node_refs_label(p, lbl))
+					cnt++;
+			}
+		} else if (cp->kind == Switch) {
+			int i;
+			if (cp->u.swtch.deflab && label_root(cp->u.swtch.deflab) == lbl)
+				cnt++;
+			for (i = 0; i < cp->u.swtch.size; i++) {
+				if (cp->u.swtch.labels[i] && label_root(cp->u.swtch.labels[i]) == lbl)
+					cnt++;
+			}
+		}
+	}
+	return cnt;
+}
+
+static int next_node_slot(Code c, Node *pp, Code *c_out, Node **pp_out) {
+	Node q = *pp;
+	if (q->link) {
+		*c_out = c;
+		*pp_out = &q->link;
+		return 1;
+	}
+	for (c = c->next; c; c = c->next) {
+		if (c->kind == Defpoint || c->kind == Local)
+			continue;
+		if ((c->kind == Gen || c->kind == Jump || c->kind == Label) &&
+		    c->u.forest == NULL)
+			continue;
+		if (c->kind == Gen || c->kind == Jump || c->kind == Label) {
+			*c_out = c;
+			*pp_out = &c->u.forest;
+			return 1;
+		}
+		return 0;
+	}
+	return 0;
+}
+
+static int asgn_const_01(Node n, Symbol *sym_out, int *val_out) {
+	Node rhs;
+	Symbol s;
+	int sop, sot;
+	if (!n || generic(n->op) != ASGN || optype(n->op) == B || !n->kids[0] ||
+	    generic(n->kids[0]->op) != ADDRL)
+		return 0;
+	s = n->kids[0]->syms[0];
+	if (find_scalar_idx(s) < 0)
+		return 0;
+	sop = ttob(unqual(s->type));
+	sot = optype(sop);
+	if ((sot != I && sot != U) || is_i32_op(sop))
+		return 0;
+	rhs = n->kids[1];
+	if (!rhs || generic(rhs->op) != CNST)
+		return 0;
+	if (optype(rhs->op) == I) {
+		long v = rhs->syms[0]->u.c.v.i;
+		if (v != 0 && v != 1) return 0;
+		*val_out = (int)v;
+	} else if (optype(rhs->op) == U) {
+		unsigned long v = rhs->syms[0]->u.c.v.u;
+		if (v != 0 && v != 1) return 0;
+		*val_out = (int)v;
+	} else {
+		return 0;
+	}
+	*sym_out = s;
+	return 1;
+}
+
+static int invert_cmp_generic(int g) {
+	switch (g) {
+	case EQ: return NE;
+	case NE: return EQ;
+	case LT: return GE;
+	case GE: return LT;
+	case GT: return LE;
+	case LE: return GT;
+	default: return 0;
+	}
+}
+
+static void optimize_fn_bool_diamonds(void) {
+	Code c0;
+	for (c0 = codehead.next; c0; c0 = c0->next) {
+		Node *p0;
+		if (c0->kind != Gen && c0->kind != Jump && c0->kind != Label)
+			continue;
+		p0 = &c0->u.forest;
+		while (*p0) {
+			Node n0 = *p0, n1, n2, n3, n4, n5;
+			Code c1, c2, c3, c4, c5;
+			Node *p1, *p2, *p3, *p4, *p5;
+			Symbol l1, l2, s1, s2;
+			int g0, ot0, v1, v2, new_g;
+
+			g0 = generic(n0->op);
+			if (!((g0 == EQ || g0 == NE || g0 == LT || g0 == LE || g0 == GT || g0 == GE) &&
+			      n0->syms[0] != NULL)) {
+				p0 = &n0->link;
+				continue;
+			}
+			if (!next_node_slot(c0, p0, &c1, &p1) ||
+			    !next_node_slot(c1, p1, &c2, &p2) ||
+			    !next_node_slot(c2, p2, &c3, &p3) ||
+			    !next_node_slot(c3, p3, &c4, &p4) ||
+			    !next_node_slot(c4, p4, &c5, &p5)) {
+				p0 = &n0->link;
+				continue;
+			}
+			n1 = *p1; n2 = *p2; n3 = *p3; n4 = *p4; n5 = *p5;
+			l1 = label_root(n0->syms[0]);
+			if (!asgn_const_01(n1, &s1, &v1) ||
+			    generic(n2->op) != JUMP || !n2->kids[0] ||
+			    generic(n2->kids[0]->op) != ADDRG ||
+			    generic(n3->op) != LABEL || label_root(n3->syms[0]) != l1 ||
+			    !asgn_const_01(n4, &s2, &v2) || s2 != s1 || v2 != 1 - v1 ||
+			    generic(n5->op) != LABEL) {
+				p0 = &n0->link;
+				continue;
+			}
+			l2 = label_root(n2->kids[0]->syms[0]);
+			if (l2 == l1 || label_root(n5->syms[0]) != l2 || count_label_refs(l1) != 1) {
+				p0 = &n0->link;
+				continue;
+			}
+			ot0 = optype(n0->op);
+			/* For floats, inverting ordered comparisons (LT/LE/GT/GE) breaks NaN semantics. */
+			if (ot0 == F && v1 == 1 && g0 != EQ && g0 != NE) {
+				p0 = &n0->link;
+				continue;
+			}
+			new_g = (v1 == 1) ? invert_cmp_generic(g0) : g0;
+			/* Unlink n5 (if only n2 referenced L2), n4, n3, n2 in strict reverse order,
+			 * then detach n0 into n1->kids[1]. */
+			if (count_label_refs(l2) == 1)
+				*p5 = n5->link;
+			*p4 = n4->link;
+			*p3 = n3->link;
+			*p2 = n2->link;
+			*p0 = n0->link;
+			n0->op = new_g + optype(n0->op) + sizeop(opsize(n0->op));
+			n0->syms[0] = NULL;
+			n0->link = NULL;
+			n1->kids[1] = n0;
+		}
+	}
+}
+
 static void optimize_fn_temps(void) {
 	Code cp;
 	int i, changed;
+
+	optimize_fn_bool_diamonds();
 
 	for (i = 0; i < cur_scalar_cnt; i++) {
 		cur_scalar_writes[i] = 0;
@@ -1600,8 +1832,8 @@ static void optimize_fn_temps(void) {
 				}
 				slot = find_leftmost_slot(&next, t, expr, has_call);
 				if (!slot || slot == &next || !*slot ||
-				    opsize(expr->op) != opsize((*slot)->op) ||
-				    optype(expr->op) != optype((*slot)->op)) {
+				    (is_val_cmp(expr) ? word_bytes : opsize(expr->op)) != opsize((*slot)->op) ||
+				    (is_val_cmp(expr) ? I : optype(expr->op)) != optype((*slot)->op)) {
 					pp = &q->link;
 					continue;
 				}
@@ -1623,39 +1855,8 @@ static void optimize_fn_temps(void) {
 	} while (changed);
 }
 
-static int node_refs_label(Node n, Symbol lbl) {
-	int g;
-	if (!n) return 0;
-	g = generic(n->op);
-	if (g == JUMP && n->kids[0] && generic(n->kids[0]->op) == ADDRG &&
-	    n->kids[0]->syms[0] == lbl)
-		return 1;
-	if ((g == EQ || g == NE || g == LT || g == LE || g == GT || g == GE) &&
-	    n->syms[0] == lbl)
-		return 1;
-	return 0;
-}
-
 static int label_is_referenced(Symbol lbl) {
-	Code cp;
-	for (cp = codehead.next; cp; cp = cp->next) {
-		if (cp->kind == Gen || cp->kind == Jump || cp->kind == Label) {
-			Node p;
-			for (p = cp->u.forest; p; p = p->link) {
-				if (node_refs_label(p, lbl))
-					return 1;
-			}
-		} else if (cp->kind == Switch) {
-			int i;
-			if (cp->u.swtch.deflab && label_root(cp->u.swtch.deflab) == lbl)
-				return 1;
-			for (i = 0; i < cp->u.swtch.size; i++) {
-				if (cp->u.swtch.labels[i] && label_root(cp->u.swtch.labels[i]) == lbl)
-					return 1;
-			}
-		}
-	}
-	return 0;
+	return count_label_refs(lbl) > 0;
 }
 
 /* Strip unreachable JUMPs after RET/JUMP and unreferenced trailing exit labels.
