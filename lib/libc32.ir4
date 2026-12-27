@@ -783,11 +783,9 @@ fn strtod ( p0 :a p1 :a -> :f )
   var l20 :i
   var l23 :i
   var l24 :f
-  var l25 :i
   var l27 :i
   var l28 :i
   var l29 :f
-  var l30 :i
   var l31 :f
   p0 -> l0
   0 -> l2
@@ -997,31 +995,29 @@ fn strtod ( p0 :a p1 :a -> :f )
  
   32768.0 l2 15 u>> i>f f* l2 32767 and i>f f+ -> l6
   l3 0 < jz L_212
-  0 l3 - -> l25
+  0 l3 - -> l1
   jmp L_213
  
 :: L_212
  
-  l3 -> l25
+  l3 -> l1
  
 :: L_213
  
-  l25 -> l1
   jmp L_215
  
 :: L_214
  
   l1 10 > jz L_218
-  10 -> l30
+  10 -> l28
   jmp L_219
  
 :: L_218
  
-  l1 -> l30
+  l1 -> l28
  
 :: L_219
  
-  l30 -> l28
   1.0 -> l29
   0 -> l27
   jmp L_223
@@ -1613,13 +1609,11 @@ fn QuickSort ( p0 :a p1 :i p2 :i p3 :i p4 :a )
 end
 
 fn qsort ( p0 :a p1 :i p2 :i p3 :a )
-  var l0 :i
   p1 1 u> jz L_354
   p0
   0
-  p2 -> l0
-  p1 1 - l0 *
-  l0
+  p1 1 - p2 *
+  p2
   p3
   QuickSort
  
@@ -1741,10 +1735,6 @@ fn __c_parse_mode ( p0 :a p1 :a -> :i )
   var l1 :i
   var l2 :i
   var l3 :i
-  var l5 :i
-  var l6 :i
-  var l7 :i
-  var l8 :i
  
   0 -> l1
   0 -> l2
@@ -1777,43 +1767,40 @@ fn __c_parse_mode ( p0 :a p1 :a -> :i )
   l0 i8@ 0 = jz L_388
   p0 i8@ 114 = jz L_394
   l1 jz L_397
-  6 -> l5
+  6 -> l2
   jmp L_398
  
 :: L_397
  
-  2 -> l5
+  2 -> l2
  
 :: L_398
  
-  l5 -> l2
   l1 jz L_400
-  3 -> l6
+  3 -> l3
   jmp L_401
  
 :: L_400
  
-  0 -> l6
+  0 -> l3
  
 :: L_401
  
-  l6 -> l3
   jmp L_395
  
 :: L_394
  
   p0 i8@ 119 = jz L_402
   l1 jz L_405
-  6 -> l7
+  6 -> l2
   jmp L_406
  
 :: L_405
  
-  4 -> l7
+  4 -> l2
  
 :: L_406
  
-  l7 -> l2
   1 -> l3
   jmp L_403
  
@@ -1821,16 +1808,15 @@ fn __c_parse_mode ( p0 :a p1 :a -> :i )
  
   p0 i8@ 97 = jz L_407
   l1 jz L_410
-  6 -> l8
+  6 -> l2
   jmp L_411
  
 :: L_410
  
-  4 -> l8
+  4 -> l2
  
 :: L_411
  
-  l8 -> l2
   2 -> l3
   jmp L_408
  
@@ -2232,7 +2218,6 @@ fn __c_fread ( p0 :a p1 :i p2 :i p3 :a -> :i )
   var l8 :i
   var l9 :i
   var l10 :i
-  var l11 :i
  
  
   0 -> l0
@@ -2295,16 +2280,15 @@ fn __c_fread ( p0 :a p1 :i p2 :i p3 :a -> :i )
  
   l1 l0 - -> l9
   l9 16384 u> jz L_528
-  16384 -> l11
+  16384 -> l10
   jmp L_529
  
 :: L_528
  
-  l9 -> l11
+  l9 -> l10
  
 :: L_529
  
-  l11 -> l10
   p3 @
   l2
   l10
@@ -2343,7 +2327,6 @@ fn __c_fwrite ( p0 :a p1 :i p2 :i p3 :a -> :i )
   var l6 :i
   var l7 :i
   var l8 :i
-  var l9 :i
  
  
   0 -> l0
@@ -2387,16 +2370,15 @@ fn __c_fwrite ( p0 :a p1 :i p2 :i p3 :a -> :i )
  
   l1 l0 - -> l7
   l7 16384 u> jz L_551
-  16384 -> l9
+  16384 -> l8
   jmp L_552
  
 :: L_551
  
-  l7 -> l9
+  l7 -> l8
  
 :: L_552
  
-  l9 -> l8
   p3 @
   l2
   l8
@@ -2653,27 +2635,23 @@ fn perror ( p0 :a )
 end
 
 fn __c_fmt_emit_file ( p0 :i p1 :a )
-  var l0 :a
   var l1 :a
  
-  p1 -> l0
   p0 255 and
-  l0 a@
+  p1 a@
   fputc drop
-  l0 8 a+ -> l1
+  p1 8 a+ -> l1
   l1 @ 1 + l1 !
 end
 
 fn __c_fmt_emit_buf ( p0 :i p1 :a )
-  var l0 :a
   var l1 :i
   var l2 :a
  
-  p1 -> l0
-  l0 8 a+ -> l2
+  p1 8 a+ -> l2
   l2 @ -> l1
   l1 1 + l2 !
-  p0 l0 4 a+ a@ l1 a+ i8!
+  p0 p1 4 a+ a@ l1 a+ i8!
 end
 
 fn __c_fmt_pad ( p0 :a p1 :a p2 :i p3 :i )
@@ -2700,23 +2678,21 @@ end
 fn __c_fmt_uint ( p0 :a p1 :i p2 :i p3 :i -> :i )
   var l0 :i
   var l1 :a
-  var l2 :a
   var l3 :i
   var l4 :i
  
  
  
   p3 jz L_623
-  L_620 -> l2
+  L_620 -> l1
   jmp L_624
  
 :: L_623
  
-  L_621 -> l2
+  L_621 -> l1
  
 :: L_624
  
-  l2 -> l1
   0 -> l0
   p1 0 = jz L_628
   l0 -> l3
@@ -2766,14 +2742,11 @@ fn __c_vformat ( p0 :a p1 :a p2 :a p3 :a )
   var l31 :i
   var l32 :i
   var l33 :i
-  var l34 :i
   var l35 :a
   var l36 :i
   var l37 :i
-  var l38 :i
   var l39 :a
   var l40 :a
-  var l41 :i
   var l42 :a
   var l43 :a
   var l44 :i
@@ -3044,16 +3017,15 @@ fn __c_vformat ( p0 :a p1 :a p2 :a p3 :a )
   0 -> l29
   10 -> l32
   l3 88 = jz L_705
-  1 -> l34
+  1 -> l33
   jmp L_706
  
 :: L_705
  
-  0 -> l34
+  0 -> l33
  
 :: L_706
  
-  l34 -> l33
   0 -> l30
   l3 112 = jz L_707
   p3 4 a+ -> l35
@@ -3073,18 +3045,17 @@ fn __c_vformat ( p0 :a p1 :a p2 :a p3 :a )
   l7 jz L_713
   p3 4 a+ -> l39
   l39 -> p3
-  l39 -4 a+ @ -> l38
+  l39 -4 a+ @ -> l37
   jmp L_714
  
 :: L_713
  
   p3 4 a+ -> l40
   l40 -> p3
-  l40 -4 a+ @ -> l38
+  l40 -4 a+ @ -> l37
  
 :: L_714
  
-  l38 -> l37
   l37 0 < jz L_715
   45 -> l29
   0 l37 - -> l31
@@ -3114,18 +3085,17 @@ fn __c_vformat ( p0 :a p1 :a p2 :a p3 :a )
   l7 jz L_722
   p3 4 a+ -> l42
   l42 -> p3
-  l42 -4 a+ @ -> l41
+  l42 -4 a+ @ -> l31
   jmp L_723
  
 :: L_722
  
   p3 4 a+ -> l43
   l43 -> p3
-  l43 -4 a+ @ -> l41
+  l43 -4 a+ @ -> l31
  
 :: L_723
  
-  l41 -> l31
   l3 -> l44
   l44 120 <> jz L_726
   l44 88 = jz L_724

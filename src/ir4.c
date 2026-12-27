@@ -1241,6 +1241,287 @@ static Code find_next_forest_code(Code cp) {
 	return NULL;
 }
 
+static Symbol label_root(Symbol s) {
+	while (s && s->scope == LABELS && s->u.l.equatedto)
+		s = s->u.l.equatedto;
+	return s;
+}
+
+static int scalar_same_type(Symbol a, Symbol b) {
+	int aop = ttob(unqual(a->type));
+	int bop = ttob(unqual(b->type));
+	return optype(aop) == optype(bop) && opsize(aop) == opsize(bop);
+}
+
+static int count_reads_of(Node n, Symbol t) {
+	int g;
+	if (!n) return 0;
+	g = generic(n->op);
+	if (g == INDIR && n->kids[0] && generic(n->kids[0]->op) == ADDRL &&
+	    n->kids[0]->syms[0] == t)
+		return 1;
+	if (g == ASGN && optype(n->op) != B && n->kids[0] &&
+	    generic(n->kids[0]->op) == ADDRL && n->kids[0]->syms[0] == t)
+		return count_reads_of(n->kids[1], t);
+	return count_reads_of(n->kids[0], t) + count_reads_of(n->kids[1], t);
+}
+
+static void replace_reads_of(Node n, Symbol t, int src_addr_op, Symbol s) {
+	int g;
+	if (!n) return;
+	g = generic(n->op);
+	if (g == INDIR && n->kids[0] && generic(n->kids[0]->op) == ADDRL &&
+	    n->kids[0]->syms[0] == t) {
+		n->kids[0]->op = src_addr_op;
+		n->kids[0]->syms[0] = s;
+		return;
+	}
+	if (g == ASGN && optype(n->op) != B && n->kids[0] &&
+	    generic(n->kids[0]->op) == ADDRL && n->kids[0]->syms[0] == t) {
+		replace_reads_of(n->kids[1], t, src_addr_op, s);
+		return;
+	}
+	replace_reads_of(n->kids[0], t, src_addr_op, s);
+	replace_reads_of(n->kids[1], t, src_addr_op, s);
+}
+
+static int node_writes_scalar(Node n, Symbol s) {
+	if (!n) return 0;
+	if (generic(n->op) == ASGN && optype(n->op) != B && n->kids[0] &&
+	    (generic(n->kids[0]->op) == ADDRL || generic(n->kids[0]->op) == ADDRF)) {
+		Symbol lhs = n->kids[0]->syms[0];
+		if (lhs->x.offset == SCALAR_LOCAL && strcmp(lhs->x.name, s->x.name) == 0)
+			return 1;
+	}
+	return node_writes_scalar(n->kids[0], s) || node_writes_scalar(n->kids[1], s);
+}
+
+static int find_label_pos(Symbol lbl, Code *c_out, Node *n_out) {
+	Code c;
+	for (c = codehead.next; c; c = c->next) {
+		Node p;
+		if (c->kind != Gen && c->kind != Jump && c->kind != Label)
+			continue;
+		for (p = c->u.forest; p; p = p->link) {
+			if (generic(p->op) == LABEL && label_root(p->syms[0]) == lbl) {
+				*c_out = c;
+				*n_out = p;
+				return 1;
+			}
+		}
+	}
+	return 0;
+}
+
+static int succ_reaches_label_empty(Code c, Node n, Symbol lq) {
+	Code cur_c = c;
+	Node cur_n = n->link;
+	int hops = 0;
+	while (hops++ < 8) {
+		while (!cur_n) {
+			cur_c = cur_c->next;
+			if (!cur_c) return 0;
+			if (cur_c->kind == Defpoint || cur_c->kind == Local) continue;
+			if ((cur_c->kind == Gen || cur_c->kind == Jump || cur_c->kind == Label) &&
+			    cur_c->u.forest == NULL) continue;
+			if (cur_c->kind != Gen && cur_c->kind != Jump && cur_c->kind != Label)
+				return 0;
+			cur_n = cur_c->u.forest;
+		}
+		if (generic(cur_n->op) == LABEL) {
+			if (label_root(cur_n->syms[0]) == lq)
+				return 1;
+			cur_n = cur_n->link;
+			continue;
+		}
+		if (generic(cur_n->op) == JUMP && cur_n->kids[0] &&
+		    generic(cur_n->kids[0]->op) == ADDRG) {
+			Symbol tgt = label_root(cur_n->kids[0]->syms[0]);
+			if (tgt == lq)
+				return 1;
+			if (!find_label_pos(tgt, &cur_c, &cur_n))
+				return 0;
+			cur_n = cur_n->link;
+			continue;
+		}
+		return 0;
+	}
+	return 0;
+}
+
+static Symbol find_preceding_label(Code cp, Node q) {
+	Node p;
+	Code c;
+	if (cp->u.forest != q) {
+		Node prev = NULL;
+		for (p = cp->u.forest; p && p != q; p = p->link)
+			prev = p;
+		if (prev && generic(prev->op) == LABEL)
+			return label_root(prev->syms[0]);
+		return NULL;
+	}
+	for (c = cp->prev; c && c != &codehead; c = c->prev) {
+		if (c->kind == Defpoint || c->kind == Local)
+			continue;
+		if ((c->kind == Gen || c->kind == Jump || c->kind == Label) &&
+		    c->u.forest == NULL)
+			continue;
+		if (c->kind == Gen || c->kind == Jump || c->kind == Label) {
+			Node last = c->u.forest;
+			while (last->link) last = last->link;
+			if (generic(last->op) == LABEL)
+				return label_root(last->syms[0]);
+		}
+		return NULL;
+	}
+	return NULL;
+}
+
+static int try_elim_scalar_copy(Code cp, Node *pp) {
+	Node q = *pp;
+	Node expr = q->kids[1];
+	Symbol t = q->kids[0]->syms[0];
+	Symbol s;
+	int tidx = find_scalar_idx(t);
+	int sidx, seen = 0, need;
+	int src_addr_op;
+	Code c;
+	Node r;
+
+	if (tidx < 0 || cur_scalar_writes[tidx] != 1 || cur_scalar_reads[tidx] < 1)
+		return 0;
+	if (!expr || generic(expr->op) != INDIR || !expr->kids[0])
+		return 0;
+	src_addr_op = expr->kids[0]->op;
+	if (generic(src_addr_op) != ADDRL && generic(src_addr_op) != ADDRF)
+		return 0;
+	s = expr->kids[0]->syms[0];
+	if (s->x.offset != SCALAR_LOCAL || s == t || strcmp(s->x.name, t->x.name) == 0)
+		return 0;
+	if (!scalar_same_type(t, s))
+		return 0;
+
+	need = cur_scalar_reads[tidx];
+	c = cp;
+	r = q->link;
+	for (;;) {
+		while (!r) {
+			c = c->next;
+			if (!c) goto done_scan;
+			if (c->kind == Defpoint || c->kind == Local) continue;
+			if ((c->kind == Gen || c->kind == Jump) && c->u.forest == NULL) continue;
+			if (c->kind != Gen && c->kind != Jump) goto done_scan;
+			r = c->u.forest;
+		}
+		if (generic(r->op) == LABEL)
+			break;
+		seen += count_reads_of(r, t);
+		if (seen == need)
+			break;
+		if (node_writes_scalar(r, s) || is_branch_or_label(r) || generic(r->op) == RET)
+			break;
+		r = r->link;
+	}
+done_scan:
+	if (seen != need)
+		return 0;
+
+	c = cp;
+	r = q->link;
+	seen = 0;
+	for (;;) {
+		while (!r) {
+			c = c->next;
+			if (c->kind == Defpoint || c->kind == Local) continue;
+			if ((c->kind == Gen || c->kind == Jump) && c->u.forest == NULL) continue;
+			r = c->u.forest;
+		}
+		{
+			int k = count_reads_of(r, t);
+			if (k > 0) {
+				replace_reads_of(r, t, src_addr_op, s);
+				seen += k;
+			}
+		}
+		if (seen == need)
+			break;
+		r = r->link;
+	}
+	sidx = find_scalar_idx(s);
+	if (sidx >= 0)
+		cur_scalar_reads[sidx] += need - 1;
+	cur_scalar_writes[tidx] = 0;
+	cur_scalar_reads[tidx] = 0;
+	*pp = q->link;
+	return 1;
+}
+
+static int try_coalesce_join_copy(Code cp, Node *pp) {
+	Node q = *pp;
+	Node rhs = q->kids[1];
+	Symbol dst, src, lq;
+	int srcidx, dstidx, matched = 0;
+	Code c;
+
+	if (generic(q->op) != ASGN || optype(q->op) == B || !q->kids[0])
+		return 0;
+	if (generic(q->kids[0]->op) != ADDRL && generic(q->kids[0]->op) != ADDRF)
+		return 0;
+	dst = q->kids[0]->syms[0];
+	if (dst->x.offset != SCALAR_LOCAL)
+		return 0;
+	if (!rhs || generic(rhs->op) != INDIR || !rhs->kids[0] ||
+	    generic(rhs->kids[0]->op) != ADDRL)
+		return 0;
+	src = rhs->kids[0]->syms[0];
+	srcidx = find_scalar_idx(src);
+	if (srcidx < 0 || cur_scalar_reads[srcidx] != 1 || cur_scalar_writes[srcidx] < 1)
+		return 0;
+	if (src == dst || strcmp(src->x.name, dst->x.name) == 0)
+		return 0;
+	if (!scalar_same_type(src, dst))
+		return 0;
+	lq = find_preceding_label(cp, q);
+	if (!lq)
+		return 0;
+
+	for (c = codehead.next; c; c = c->next) {
+		Node n;
+		if (c->kind != Gen && c->kind != Jump && c->kind != Label)
+			continue;
+		for (n = c->u.forest; n; n = n->link) {
+			if (generic(n->op) == ASGN && optype(n->op) != B && n->kids[0] &&
+			    generic(n->kids[0]->op) == ADDRL && n->kids[0]->syms[0] == src) {
+				if (!succ_reaches_label_empty(c, n, lq))
+					return 0;
+				matched++;
+			}
+		}
+	}
+	if (matched != cur_scalar_writes[srcidx])
+		return 0;
+
+	for (c = codehead.next; c; c = c->next) {
+		Node n;
+		if (c->kind != Gen && c->kind != Jump && c->kind != Label)
+			continue;
+		for (n = c->u.forest; n; n = n->link) {
+			if (generic(n->op) == ASGN && optype(n->op) != B && n->kids[0] &&
+			    generic(n->kids[0]->op) == ADDRL && n->kids[0]->syms[0] == src) {
+				n->kids[0]->op = q->kids[0]->op;
+				n->kids[0]->syms[0] = dst;
+			}
+		}
+	}
+	dstidx = find_scalar_idx(dst);
+	if (dstidx >= 0)
+		cur_scalar_writes[dstidx] += cur_scalar_writes[srcidx] - 1;
+	cur_scalar_writes[srcidx] = 0;
+	cur_scalar_reads[srcidx] = 0;
+	*pp = q->link;
+	return 1;
+}
+
 static void optimize_fn_temps(void) {
 	Code cp;
 	int i, changed;
@@ -1271,9 +1552,17 @@ static void optimize_fn_temps(void) {
 				Symbol t;
 				int tidx, sop, sot, sos, has_call;
 
+				if (try_coalesce_join_copy(cp, pp)) {
+					changed = 1;
+					continue;
+				}
 				if (generic(q->op) != ASGN || optype(q->op) == B ||
 				    !q->kids[0] || generic(q->kids[0]->op) != ADDRL) {
 					pp = &q->link;
+					continue;
+				}
+				if (try_elim_scalar_copy(cp, pp)) {
+					changed = 1;
 					continue;
 				}
 				t = q->kids[0]->syms[0];
@@ -1329,12 +1618,6 @@ static void optimize_fn_temps(void) {
 			}
 		}
 	} while (changed);
-}
-
-static Symbol label_root(Symbol s) {
-	while (s && s->scope == LABELS && s->u.l.equatedto)
-		s = s->u.l.equatedto;
-	return s;
 }
 
 static int node_refs_label(Node n, Symbol lbl) {
