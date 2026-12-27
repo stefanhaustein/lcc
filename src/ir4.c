@@ -418,6 +418,13 @@ static void I(defaddress)(Symbol p) {
 	sb_printf(seg_buf(), "  & %s\n", ir4_symname(p));
 }
 
+static void emit_defconst_u64(StrBuf *sb, unsigned long u, int sign_ext) {
+	unsigned long lo = u & 0xFFFFFFFFUL;
+	unsigned long hi = (sizeof(u) > 4) ? (((u >> 16) >> 16) & 0xFFFFFFFFUL)
+	                                   : (sign_ext ? 0xFFFFFFFFUL : 0UL);
+	sb_printf(sb, "  %lu:i32\n  %lu:i32\n", lo, hi);
+}
+
 static void I(defconst)(int suffix, int size, Value v) {
 	StrBuf *sb = seg_buf();
 	switch (suffix) {
@@ -425,12 +432,14 @@ static void I(defconst)(int suffix, int size, Value v) {
 		ensure_data_block();
 		if (size == 1) sb_printf(sb, "  %d:i8\n", (int)(signed char)v.i);
 		else if (size == 2) sb_printf(sb, "  %d:i16\n", (int)(short)v.i);
+		else if (size == 8) emit_defconst_u64(sb, (unsigned long)v.i, v.i < 0);
 		else sb_printf(sb, "  %ld:i32\n", (long)v.i);
 		return;
 	case U:
 		ensure_data_block();
 		if (size == 1) sb_printf(sb, "  %u:i8\n", (unsigned)(unsigned char)v.u);
 		else if (size == 2) sb_printf(sb, "  %u:i16\n", (unsigned)(unsigned short)v.u);
+		else if (size == 8) emit_defconst_u64(sb, (unsigned long)v.u, 0);
 		else sb_printf(sb, "  %lu:i32\n", (unsigned long)v.u);
 		return;
 	case P:
@@ -441,6 +450,8 @@ static void I(defconst)(int suffix, int size, Value v) {
 			sb_printf(sb, "  %u:i8\n  %u:i8\n  %u:i8\n",
 			          (unsigned)(u & 0xFF), (unsigned)((u >> 8) & 0xFF),
 			          (unsigned)((u >> 16) & 0xFF));
+		} else if (size == 8) {
+			emit_defconst_u64(sb, (unsigned long)v.p, 0);
 		} else sb_printf(sb, "  %lu:i32\n", (unsigned long)v.p);
 		return;
 	case F:
@@ -556,6 +567,25 @@ static int is_int_zero(Node n) {
 	return 0;
 }
 
+static void emit_i64_lit(unsigned long u, int sign_ext) {
+	unsigned long lo = u & 0xFFFFFFFFUL;
+	unsigned long hi = (sizeof(u) > 4) ? (((u >> 16) >> 16) & 0xFFFFFFFFUL)
+	                                   : (sign_ext ? 0xFFFFFFFFUL : 0UL);
+	if (hi == 0 && (lo & 0x80000000UL) == 0) {
+		ir4_printf(" %lu", lo);
+	} else if (hi == 0xFFFFFFFFUL && (lo & 0x80000000UL) != 0) {
+		ir4_printf(" %ld", (long)(int)lo);
+	} else if (hi == 0) {
+		ir4_printf(" %lu 32 << 32 u>>", lo);
+	} else if (lo == 0) {
+		ir4_printf(" %lu 32 <<", hi);
+	} else if ((lo & 0x80000000UL) == 0) {
+		ir4_printf(" %lu 32 << %lu or", hi, lo);
+	} else {
+		ir4_printf(" %lu 32 << %lu 32 << 32 u>> or", hi, lo);
+	}
+}
+
 static void emit_as_ptr(Node n) {
 	if (generic(n->op) == CVP) {
 		emit_node(n->kids[0]);
@@ -571,8 +601,10 @@ static void emit_as_ptr(Node n) {
 			vp &= 0xFFFFFFFFUL;
 		if (vp <= 0xFFFFFFFFUL)
 			ir4_printf(" $%lx:a", vp);
-		else
-			ir4_printf(" %lu i>a", vp);
+		else {
+			emit_i64_lit(vp, 0);
+			ir4_printf(" i>a");
+		}
 	} else {
 		emit_node(n);
 		if (optype(n->op) != P)
@@ -614,13 +646,21 @@ static void emit_node(Node p) {
 				vp &= 0xFFFFFFFFUL;
 			if (vp <= 0xFFFFFFFFUL)
 				ir4_printf(" $%lx:a", vp);
-			else
-				ir4_printf(" %lu i>a", vp);
+			else {
+				emit_i64_lit(vp, 0);
+				ir4_printf(" i>a");
+			}
 		} else if (is_i32_op(op)) {
 			if (ot == U)
 				ir4_printf(" %lu:i32", (unsigned long)p->syms[0]->u.c.v.u);
 			else
 				ir4_printf(" %ld:i32", (long)p->syms[0]->u.c.v.i);
+		} else if (word_bytes == 8) {
+			if (ot == U)
+				emit_i64_lit((unsigned long)p->syms[0]->u.c.v.u, 0);
+			else
+				emit_i64_lit((unsigned long)p->syms[0]->u.c.v.i,
+				             p->syms[0]->u.c.v.i < 0);
 		} else {
 			if (ot == U)
 				ir4_printf(" %lu", (unsigned long)p->syms[0]->u.c.v.u);
