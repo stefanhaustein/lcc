@@ -29,6 +29,7 @@ static int icall_spill_cnt = 0;
 static int icall_spill_pos = 0;
 
 static int cur_fn_is_va = 0;
+static int cur_fn_oldstyle = 0;
 static int cur_fn_spill_base = 0;
 static int cur_fn_spill_max = 0;
 static int gen_spill_pos = 0;
@@ -612,6 +613,23 @@ static void emit_as_ptr(Node n) {
 	}
 }
 
+static int is_proto_arg_self_narrow(Symbol lsym, Node rhs) {
+	Node r = rhs;
+	if (cur_fn_oldstyle) return 0;
+	while (r && (generic(r->op) == CVI || generic(r->op) == CVU) &&
+	       !is_i32_op(r->op) && r->kids[0]) {
+		r = r->kids[0];
+	}
+	if (!r || generic(r->op) != INDIR || !r->kids[0] ||
+	    generic(r->kids[0]->op) != ADDRF)
+		return 0;
+	{
+		Symbol rsym = r->kids[0]->syms[0];
+		return rsym != lsym && rsym->x.offset == SCALAR_LOCAL &&
+		       strcmp(lsym->x.name, rsym->x.name) == 0;
+	}
+}
+
 static void emit_node(Node p) {
 	int op = p->op;
 	int g = generic(op);
@@ -703,6 +721,9 @@ static void emit_node(Node p) {
 			int sot = optype(sop), sos = opsize(sop);
 			int needs_narrow = ((sot == I || sot == U) && sos < word_bytes &&
 			                    !rhs_already_narrowed(rhs, sot, sos));
+			if (is_proto_arg_self_narrow(lsym, rhs)) {
+				return;
+			}
 			if (!needs_narrow && generic(rhs->op) == INDIR && rhs->kids[0] &&
 			    (generic(rhs->kids[0]->op) == ADDRL || generic(rhs->kids[0]->op) == ADDRF) &&
 			    rhs->kids[0]->syms[0]->x.offset == SCALAR_LOCAL &&
@@ -1340,6 +1361,7 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 	cur_scalar_cnt = 0;
 	cur_param_cnt = 0;
 	cur_fn_is_va = is_va;
+	cur_fn_oldstyle = (f->type && isfunc(f->type)) ? f->type->u.f.oldstyle : 0;
 	for (i = 0; caller[i] && callee[i]; i++) {
 		cur_param_cnt = i + 1;
 		if (param_types_compat(caller[i]->type, callee[i]->type) &&
@@ -1457,6 +1479,7 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 	}
 	sb_printf(&code_buf, "end\n");
 	cur_fn_is_va = 0;
+	cur_fn_oldstyle = 0;
 }
 
 static Node I(gen)(Node p) {
@@ -1580,9 +1603,9 @@ Interface ir4_16IR = {
 	2, 1, 0,	/* int */
 	4, 1, 0,	/* long */
 	4, 1, 0,	/* long long */
-	4, 1, 1,	/* float */
-	4, 1, 1,	/* double */
-	4, 1, 1,	/* long double */
+	4, 1, 0,	/* float */
+	4, 1, 0,	/* double */
+	4, 1, 0,	/* long double */
 	2, 1, 0,	/* T* */
 	0, 1, 0,	/* struct */
 	1,		/* little_endian */
@@ -1625,9 +1648,9 @@ Interface ir4_16x24IR = {
 	2, 1, 0,	/* int */
 	4, 1, 0,	/* long */
 	4, 1, 0,	/* long long */
-	4, 1, 1,	/* float */
-	4, 1, 1,	/* double */
-	4, 1, 1,	/* long double */
+	4, 1, 0,	/* float */
+	4, 1, 0,	/* double */
+	4, 1, 0,	/* long double */
 	3, 1, 0,	/* T* */
 	0, 1, 0,	/* struct */
 	1,		/* little_endian */
@@ -1670,9 +1693,9 @@ Interface ir4_32IR = {
 	4, 4, 0,	/* int */
 	4, 4, 0,	/* long */
 	4, 4, 0,	/* long long */
-	4, 4, 1,	/* float */
-	4, 4, 1,	/* double */
-	4, 4, 1,	/* long double */
+	4, 4, 0,	/* float */
+	4, 4, 0,	/* double */
+	4, 4, 0,	/* long double */
 	4, 4, 0,	/* T* */
 	0, 4, 0,	/* struct */
 	1,		/* little_endian */
@@ -1715,9 +1738,9 @@ Interface ir4_64IR = {
 	8, 8, 0,	/* int */
 	8, 8, 0,	/* long */
 	8, 8, 0,	/* long long */
-	8, 8, 1,	/* float */
-	8, 8, 1,	/* double */
-	8, 8, 1,	/* long double */
+	8, 8, 0,	/* float */
+	8, 8, 0,	/* double */
+	8, 8, 0,	/* long double */
 	8, 8, 0,	/* T* */
 	0, 8, 0,	/* struct */
 	1,		/* little_endian */
