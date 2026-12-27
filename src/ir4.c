@@ -40,6 +40,8 @@ static int cur_fn_va_max = 0;
 #define SCALAR_DEMOTED (-2)
 
 static Symbol cur_scalars[MAX_SCALAR_LOCALS];
+static int cur_scalar_writes[MAX_SCALAR_LOCALS];
+static int cur_scalar_reads[MAX_SCALAR_LOCALS];
 static int cur_scalar_cnt = 0;
 static int cur_param_cnt = 0;
 
@@ -1057,6 +1059,217 @@ static void emit_node(Node p) {
 	assert(0);
 }
 
+static int find_scalar_idx(Symbol s) {
+	int i;
+	if (!s || s->x.offset != SCALAR_LOCAL) return -1;
+	for (i = 0; i < cur_scalar_cnt; i++) {
+		if (cur_scalars[i] == s) return i;
+	}
+	return -1;
+}
+
+static void count_scalar_rw(Node n) {
+	int g;
+	if (!n) return;
+	g = generic(n->op);
+	if (g == INDIR && n->kids[0] && generic(n->kids[0]->op) == ADDRL) {
+		int idx = find_scalar_idx(n->kids[0]->syms[0]);
+		if (idx >= 0) {
+			cur_scalar_reads[idx]++;
+			return;
+		}
+	}
+	if (g == ASGN && optype(n->op) != B && n->kids[0] &&
+	    generic(n->kids[0]->op) == ADDRL) {
+		int idx = find_scalar_idx(n->kids[0]->syms[0]);
+		if (idx >= 0) {
+			cur_scalar_writes[idx]++;
+			count_scalar_rw(n->kids[1]);
+			return;
+		}
+	}
+	if (g == ADDRL) {
+		int idx = find_scalar_idx(n->syms[0]);
+		if (idx >= 0) {
+			cur_scalar_reads[idx]++;
+			cur_scalar_writes[idx]++;
+			return;
+		}
+	}
+	count_scalar_rw(n->kids[0]);
+	count_scalar_rw(n->kids[1]);
+}
+
+static Node *find_leftmost_slot(Node *slot, Symbol target, Node expr, int has_call) {
+	Node n;
+	int op, g, ot, os;
+	if (!slot || !*slot) return NULL;
+	n = *slot;
+	op = n->op;
+	g = generic(op);
+	ot = optype(op);
+	os = opsize(op);
+
+	if (g == INDIR && n->kids[0] && generic(n->kids[0]->op) == ADDRL &&
+	    n->kids[0]->syms[0] == target) {
+		return slot;
+	}
+	switch (g) {
+	case ASGN:
+		if (ot == B) return NULL;
+		return find_leftmost_slot(&n->kids[1], target, expr, has_call);
+	case RET:
+		if (ot == V || ot == B) return NULL;
+		return find_leftmost_slot(&n->kids[0], target, expr, has_call);
+	case ARG:
+		if (has_call) return NULL;
+		return find_leftmost_slot(&n->kids[0], target, expr, has_call);
+	case INDIR:
+		if (n->kids[0] &&
+		    (generic(n->kids[0]->op) == ADDRL || generic(n->kids[0]->op) == ADDRF) &&
+		    n->kids[0]->syms[0]->x.offset == SCALAR_LOCAL)
+			return NULL;
+		return find_leftmost_slot(&n->kids[0], target, expr, has_call);
+	case BCOM:
+	case CVF:
+	case CVI:
+	case CVP:
+		return find_leftmost_slot(&n->kids[0], target, expr, has_call);
+	case CVU:
+		if (is_i32_op(op) && opsize(n->kids[0]->op) < 4 && generic(expr->op) == SUB)
+			return NULL;
+		return find_leftmost_slot(&n->kids[0], target, expr, has_call);
+	case ADD:
+		if (ot == P && optype(n->kids[0]->op) != P)
+			return find_leftmost_slot(&n->kids[1], target, expr, has_call);
+		return find_leftmost_slot(&n->kids[0], target, expr, has_call);
+	case SUB:
+	case MUL:
+	case DIV:
+	case MOD:
+	case BAND:
+	case BOR:
+	case BXOR:
+	case LSH:
+	case RSH:
+		return find_leftmost_slot(&n->kids[0], target, expr, has_call);
+	case EQ: case NE: case LT: case LE: case GT: case GE:
+		if (ot == P || (ptr_bytes == 3 && os == 3) ||
+		    (ptr_bytes == 3 && (is_ptr_val(n->kids[0]) || is_ptr_val(n->kids[1])) &&
+		     is_ptr_or_null_cnst(n->kids[0]) && is_ptr_or_null_cnst(n->kids[1])))
+			return find_leftmost_slot(&n->kids[0], target, expr, has_call);
+		if (ot != F && !is_i32_op(op) && g == EQ && is_int_zero(n->kids[0]))
+			return find_leftmost_slot(&n->kids[1], target, expr, has_call);
+		return find_leftmost_slot(&n->kids[0], target, expr, has_call);
+	default:
+		return NULL;
+	}
+}
+
+static Code find_next_forest_code(Code cp) {
+	Code p;
+	for (p = cp->next; p; p = p->next) {
+		if (p->kind == Defpoint || p->kind == Local)
+			continue;
+		if ((p->kind == Gen || p->kind == Jump) && p->u.forest == NULL)
+			continue;
+		if (p->kind == Gen || p->kind == Jump)
+			return p;
+		return NULL;
+	}
+	return NULL;
+}
+
+static void optimize_fn_temps(void) {
+	Code cp;
+	int i, changed;
+
+	for (i = 0; i < cur_scalar_cnt; i++) {
+		cur_scalar_writes[i] = 0;
+		cur_scalar_reads[i] = 0;
+	}
+	for (cp = codehead.next; cp; cp = cp->next) {
+		if (cp->kind == Gen || cp->kind == Jump || cp->kind == Label) {
+			Node p;
+			for (p = cp->u.forest; p; p = p->link)
+				count_scalar_rw(p);
+		}
+	}
+
+	do {
+		changed = 0;
+		for (cp = codehead.next; cp; cp = cp->next) {
+			Node *pp;
+			if (cp->kind != Gen && cp->kind != Jump && cp->kind != Label)
+				continue;
+			pp = &cp->u.forest;
+			while (*pp) {
+				Node q = *pp;
+				Node expr, next, *slot;
+				Code cp2 = NULL;
+				Symbol t;
+				int tidx, sop, sot, sos, has_call;
+
+				if (generic(q->op) != ASGN || optype(q->op) == B ||
+				    !q->kids[0] || generic(q->kids[0]->op) != ADDRL) {
+					pp = &q->link;
+					continue;
+				}
+				t = q->kids[0]->syms[0];
+				tidx = find_scalar_idx(t);
+				if (tidx < 0 || cur_scalar_writes[tidx] != 1 || cur_scalar_reads[tidx] != 1) {
+					pp = &q->link;
+					continue;
+				}
+				expr = q->kids[1];
+				sop = ttob(unqual(t->type));
+				sot = optype(sop);
+				sos = opsize(sop);
+				if ((sot == I || sot == U) && sos < word_bytes &&
+				    !rhs_already_narrowed(expr, sot, sos)) {
+					pp = &q->link;
+					continue;
+				}
+				has_call = node_has_call(expr);
+				if (q->link) {
+					next = q->link;
+				} else {
+					cp2 = find_next_forest_code(cp);
+					next = cp2 ? cp2->u.forest : NULL;
+				}
+				if (!next || generic(next->op) == LABEL) {
+					pp = &q->link;
+					continue;
+				}
+				if (has_call && (generic(next->op) == ARG || node_has_call(next))) {
+					pp = &q->link;
+					continue;
+				}
+				slot = find_leftmost_slot(&next, t, expr, has_call);
+				if (!slot || slot == &next || !*slot ||
+				    opsize(expr->op) != opsize((*slot)->op) ||
+				    optype(expr->op) != optype((*slot)->op)) {
+					pp = &q->link;
+					continue;
+				}
+				*slot = expr;
+				cur_scalar_writes[tidx] = 0;
+				cur_scalar_reads[tidx] = 0;
+				if (!cp2) {
+					*pp = q->link;
+				} else if (has_call) {
+					cp2->u.forest = next->link;
+					next->link = NULL;
+					*pp = next;
+				} else {
+					*pp = NULL;
+				}
+				changed = 1;
+			}
+		}
+	} while (changed);
+}
+
 static void I(emit)(Node p) {
 	for (; p; p = p->link) {
 		ir4_printf(" ");
@@ -1147,6 +1360,8 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 	icall_spill_cnt = 0;
 	icall_spill_pos = 0;
 
+	optimize_fn_temps();
+
 	fn_buf.len = 0;
 	if (fn_buf.data) fn_buf.data[0] = '\0';
 	cur_buf = &fn_buf;
@@ -1173,7 +1388,8 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 	}
 	for (i = 0; i < cur_scalar_cnt; i++) {
 		Symbol s = cur_scalars[i];
-		if (s->x.offset == SCALAR_LOCAL)
+		if (s->x.offset == SCALAR_LOCAL &&
+		    (cur_scalar_writes[i] > 0 || cur_scalar_reads[i] > 0))
 			sb_printf(&code_buf, "  var %s %s\n", s->x.name, ir4_type_str(s->type));
 	}
 	if (total_locals > 0) {

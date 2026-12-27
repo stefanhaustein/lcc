@@ -264,7 +264,6 @@ fn __c_memcmp_l ( p0 :a p1 :a p2 :i32 -> :i )
   var l2 :i
   var l3 :i
   var l4 :i
-  var l5 :i
   var l6 :i32
  
   p0 -> l0
@@ -287,8 +286,7 @@ fn __c_memcmp_l ( p0 :a p1 :a p2 :i32 -> :i )
   l0
   l1
   l2
-  __c_memcmp -> l5
-  l5 -> l3
+  __c_memcmp -> l3
   l3 jz L_22
   l3 return
   jmp L_15
@@ -311,10 +309,8 @@ fn __c_memcmp_l ( p0 :a p1 :a p2 :i32 -> :i )
 end
 
 fn strlen ( p0 :a -> :i32 )
-  var l0 :i
   p0
-  __c_strlen -> l0
-  l0 i>u32 return
+  __c_strlen i>u32 return
  
 :: L_24
  
@@ -367,14 +363,10 @@ end
 
 fn isalpha ( p0 :i -> :i )
   var l0 :i
-  var l1 :i
-  var l2 :i
   p0
-  isupper -> l1
-  l1 0 = jz L_37
+  isupper 0 = jz L_37
   p0
-  islower -> l2
-  l2 jz L_35
+  islower jz L_35
  
 :: L_37
  
@@ -418,14 +410,10 @@ end
 
 fn isalnum ( p0 :i -> :i )
   var l0 :i
-  var l1 :i
-  var l2 :i
   p0
-  isalpha -> l1
-  l1 0 = jz L_46
+  isalpha 0 = jz L_46
   p0
-  isdigit -> l2
-  l2 jz L_44
+  isdigit jz L_44
  
 :: L_46
  
@@ -447,13 +435,9 @@ end
 
 fn isxdigit ( p0 :i -> :i )
   var l0 :i
-  var l1 :i
-  var l2 :i
-  var l3 :i
  
   p0
-  isdigit -> l1
-  l1 0 = jz L_52
+  isdigit 0 = jz L_52
   p0 65 >= jz L_53
   p0 70 > jz L_52
  
@@ -482,7 +466,6 @@ end
 
 fn isspace ( p0 :i -> :i )
   var l0 :i
-  var l1 :i
  
   p0 32 <> jz L_62
   p0 9 <> jz L_62
@@ -511,7 +494,6 @@ end
 
 fn iscntrl ( p0 :i -> :i )
   var l0 :i
-  var l1 :i
  
   p0 0 >= jz L_68
   p0 32 >= jz L_67
@@ -584,14 +566,10 @@ end
 
 fn ispunct ( p0 :i -> :i )
   var l0 :i
-  var l1 :i
-  var l2 :i
   p0
-  isgraph -> l1
-  l1 jz L_79
+  isgraph jz L_79
   p0
-  isalnum -> l2
-  l2 0 = jz L_79
+  isalnum 0 = jz L_79
   1 -> l0
   jmp L_80
  
@@ -610,11 +588,9 @@ end
 
 fn tolower ( p0 :i -> :i )
   var l0 :i
-  var l1 :i
  
   p0
-  isupper -> l1
-  l1 jz L_83
+  isupper jz L_83
   p0 32 + -> l0
   jmp L_84
  
@@ -633,11 +609,9 @@ end
 
 fn toupper ( p0 :i -> :i )
   var l0 :i
-  var l1 :i
  
   p0
-  islower -> l1
-  l1 jz L_87
+  islower jz L_87
   p0 32 - -> l0
   jmp L_88
  
@@ -911,15 +885,10 @@ end
 
 fn strstr ( p0 :a p1 :a -> :a )
   var l0 :i32
-  var l1 :i32
-  var l2 :a
-  var l3 :a
-  var l4 :i
  
  
   p1
-  strlen -> l1
-  l1 -> l0
+  strlen -> l0
   l0 0:i32 i32= jz L_148
   p0 return
   jmp L_144
@@ -930,8 +899,7 @@ fn strstr ( p0 :a p1 :a -> :a )
   p0
   p1
   l0
-  strncmp -> l4
-  l4 0 = jz L_150
+  strncmp 0 = jz L_150
   p0 return
   jmp L_144
  
@@ -953,9 +921,7 @@ fn strtok ( p0 :a p1 :a -> :a )
   var l0 :i
   var l1 :a
   var l2 :i
-  var l3 :a
   var l4 :i
-  var l5 :a
  
  
   p0 $0:a a= jz L_153
@@ -978,8 +944,7 @@ fn strtok ( p0 :a p1 :a -> :a )
   l2 jz L_160
   p1
   l0
-  strchr -> l3
-  l3 $0:a a= jz L_157
+  strchr $0:a a= jz L_157
  
 :: L_160
  
@@ -1004,8 +969,7 @@ fn strtok ( p0 :a p1 :a -> :a )
   l4 jz L_166
   p1
   l0
-  strchr -> l5
-  l5 $0:a a<> jz L_163
+  strchr $0:a a<> jz L_163
  
 :: L_166
  
@@ -1030,11 +994,9 @@ end
 fn calloc ( p0 :i32 p1 :i32 -> :a )
   var l0 :a
   var l1 :i32
-  var l2 :a
   p0 p1 i32* -> l1
   l1
-  __c_malloc32 -> l2
-  l2 -> l0
+  __c_malloc32 -> l0
   l0 $0:a a<> jz L_170
   l0
   0
@@ -1071,12 +1033,10 @@ fn labs ( p0 :i32 -> :i32 )
 end
 
 fn atoi ( p0 :a -> :i )
-  var l0 :i32
   p0
   $0:a
   10
-  strtol -> l0
-  l0 i32>i return
+  strtol i32>i return
  
 :: L_176
  
@@ -1084,12 +1044,10 @@ fn atoi ( p0 :a -> :i )
 end
 
 fn atol ( p0 :a -> :i32 )
-  var l0 :i32
   p0
   $0:a
   10
-  strtol -> l0
-  l0 return
+  strtol return
  
 :: L_177
  
@@ -1105,23 +1063,17 @@ fn strtod ( p0 :a p1 :a -> :f )
   var l5 :i
   var l6 :f
   var l7 :i
-  var l8 :i
   var l9 :i
   var l10 :i
-  var l11 :i
   var l12 :i
   var l13 :i
-  var l14 :i
   var l15 :i
   var l16 :i
   var l17 :i
   var l18 :a
-  var l19 :i
-  var l20 :i
   var l21 :i
   var l22 :f
   var l23 :i
-  var l24 :i32
   var l25 :i
   var l26 :i
   var l27 :f
@@ -1142,8 +1094,7 @@ fn strtod ( p0 :a p1 :a -> :f )
 :: L_180
  
   l0 i8@ 255 and
-  isspace -> l8
-  l8 0 = jz L_179
+  isspace 0 = jz L_179
   l0 i8@ 45 = jz L_182
   1 -> l7
   l0 1 a+ -> l0
@@ -1191,8 +1142,7 @@ fn strtod ( p0 :a p1 :a -> :f )
 :: L_187
  
   l0 i8@ 255 and
-  isdigit -> l11
-  l11 0 = jz L_186
+  isdigit 0 = jz L_186
   l0 i8@ 46 = jz L_196
   l0 1 a+ -> l0
   jmp L_199
@@ -1235,8 +1185,7 @@ fn strtod ( p0 :a p1 :a -> :f )
 :: L_199
  
   l0 i8@ 255 and
-  isdigit -> l14
-  l14 0 = jz L_198
+  isdigit 0 = jz L_198
  
 :: L_196
  
@@ -1277,8 +1226,7 @@ fn strtod ( p0 :a p1 :a -> :f )
 :: L_216
  
   l0 i8@ 255 and
-  isdigit -> l19
-  l19 jz L_219
+  isdigit jz L_219
   jmp L_222
  
 :: L_221
@@ -1293,8 +1241,7 @@ fn strtod ( p0 :a p1 :a -> :f )
 :: L_222
  
   l0 i8@ 255 and
-  isdigit -> l20
-  l20 0 = jz L_221
+  isdigit 0 = jz L_221
   l17 jz L_227
   0 l16 - -> l21
   jmp L_228
@@ -1439,23 +1386,12 @@ fn strtol ( p0 :a p1 :a p2 :i -> :i32 )
   var l5 :i
   var l6 :i
   var l7 :i
-  var l8 :i
   var l9 :i
-  var l10 :i
   var l11 :i
   var l12 :i
-  var l13 :i
-  var l14 :a
   var l15 :i
-  var l16 :i
   var l17 :i32
-  var l18 :i32
   var l19 :i32
-  var l20 :i
-  var l21 :i
-  var l22 :i
-  var l23 :i32
-  var l24 :i32
   var l25 :a
   var l26 :i32
   var l27 :i32
@@ -1476,8 +1412,7 @@ fn strtol ( p0 :a p1 :a p2 :i -> :i32 )
 :: L_262
  
   l0 i8@
-  isspace -> l8
-  l8 0 = jz L_261
+  isspace 0 = jz L_261
   l0 i8@ -> l9
   43 -> l11
   l9 l11 <> jz L_268
@@ -1508,8 +1443,7 @@ fn strtol ( p0 :a p1 :a p2 :i -> :i32 )
 :: L_276
  
   l0 1 a+ i8@ 255 and
-  isxdigit -> l13
-  l13 jz L_274
+  isxdigit jz L_274
   l0 1 a+ -> l0
   16 -> p2
   jmp L_271
@@ -1536,8 +1470,7 @@ fn strtol ( p0 :a p1 :a p2 :i -> :i32 )
 :: L_279
  
   l0 2 a+ i8@ 255 and
-  isxdigit -> l16
-  l16 jz L_277
+  isxdigit jz L_277
   l0 2 a+ -> l0
  
 :: L_277
@@ -1561,24 +1494,21 @@ fn strtol ( p0 :a p1 :a p2 :i -> :i32 )
 :: L_282
  
   l0 i8@
-  isdigit -> l20
-  l20 jz L_285
+  isdigit jz L_285
   l0 i8@ 48 - 255 and -> l1
   jmp L_286
  
 :: L_285
  
   l0 i8@
-  isupper -> l21
-  l21 jz L_287
+  isupper jz L_287
   l0 i8@ 55 - 255 and -> l1
   jmp L_288
  
 :: L_287
  
   l0 i8@
-  islower -> l22
-  l22 jz L_284
+  islower jz L_284
   l0 i8@ 87 - 255 and -> l1
  
 :: L_290
@@ -1679,22 +1609,11 @@ fn strtoul ( p0 :a p1 :a p2 :i -> :i32 )
   var l5 :i
   var l6 :i
   var l7 :i
-  var l8 :i
   var l9 :i
-  var l10 :i
   var l11 :i
   var l12 :i
-  var l13 :i
-  var l14 :a
   var l15 :i
-  var l16 :i
-  var l17 :i32
   var l18 :i32
-  var l19 :i
-  var l20 :i
-  var l21 :i
-  var l22 :i32
-  var l23 :i32
   var l24 :a
   var l25 :i32
   var l26 :i32
@@ -1713,8 +1632,7 @@ fn strtoul ( p0 :a p1 :a p2 :i -> :i32 )
 :: L_313
  
   l0 i8@
-  isspace -> l8
-  l8 0 = jz L_312
+  isspace 0 = jz L_312
   l0 i8@ -> l9
   43 -> l11
   l9 l11 <> jz L_319
@@ -1745,8 +1663,7 @@ fn strtoul ( p0 :a p1 :a p2 :i -> :i32 )
 :: L_327
  
   l0 1 a+ i8@ 255 and
-  isxdigit -> l13
-  l13 jz L_325
+  isxdigit jz L_325
   l0 1 a+ -> l0
   16 -> p2
   jmp L_322
@@ -1773,8 +1690,7 @@ fn strtoul ( p0 :a p1 :a p2 :i -> :i32 )
 :: L_330
  
   l0 2 a+ i8@ 255 and
-  isxdigit -> l16
-  l16 jz L_328
+  isxdigit jz L_328
   l0 2 a+ -> l0
  
 :: L_328
@@ -1792,24 +1708,21 @@ fn strtoul ( p0 :a p1 :a p2 :i -> :i32 )
 :: L_331
  
   l0 i8@
-  isdigit -> l19
-  l19 jz L_334
+  isdigit jz L_334
   l0 i8@ 48 - 255 and -> l1
   jmp L_335
  
 :: L_334
  
   l0 i8@
-  isupper -> l20
-  l20 jz L_336
+  isupper jz L_336
   l0 i8@ 55 - 255 and -> l1
   jmp L_337
  
 :: L_336
  
   l0 i8@
-  islower -> l21
-  l21 jz L_333
+  islower jz L_333
   l0 i8@ 87 - 255 and -> l1
  
 :: L_339
@@ -1920,17 +1833,7 @@ end
 fn QuickSort ( p0 :a p1 :i p2 :i p3 :i32 p4 :a )
   var l0 :i
   var l1 :i
-  var l2 :i
-  var l3 :a
-  var l4 :i
-  var l5 :i
-  var l6 :a
-  var l7 :i
-  var l8 :a
   var l9 :i
-  var l10 :a
-  var l11 :i32
-  var l12 :i32
  
  
  
@@ -1953,8 +1856,7 @@ fn QuickSort ( p0 :a p1 :i p2 :i p3 :i32 p4 :a )
   l1 l0 <= jz L_371
   p0 p1 a+
   p0 l1 a+
-  p4 ( :a :a -> :i ) -> l4
-  l4 0 < jz L_368
+  p4 ( :a :a -> :i ) 0 < jz L_368
  
 :: L_371
  
@@ -1969,8 +1871,7 @@ fn QuickSort ( p0 :a p1 :i p2 :i p3 :i32 p4 :a )
   l1 l0 <= jz L_375
   p0 p1 a+
   p0 l0 a+
-  p4 ( :a :a -> :i ) -> l7
-  l7 0 >= jz L_372
+  p4 ( :a :a -> :i ) 0 >= jz L_372
  
 :: L_375
  
@@ -2053,7 +1954,6 @@ fn bsearch ( p0 :a p1 :a p2 :i32 p3 :i32 p4 :a -> :a )
   var l3 :i
   var l4 :a
   var l5 :i
-  var l6 :i
   var l7 :a
  
  
@@ -2069,8 +1969,7 @@ fn bsearch ( p0 :a p1 :a p2 :i32 p3 :i32 p4 :a -> :a )
   l2 l1 + 2 / -> l0
   l4 l0 i>i32 p3 i32* a32+
   p0
-  p4 ( :a :a -> :i ) -> l6
-  l6 -> l3
+  p4 ( :a :a -> :i ) -> l3
   l3 0 < jz L_389
   l0 1 + -> l1
   jmp L_390
@@ -2116,11 +2015,9 @@ fn abort ( )
 end
 
 fn realloc ( p0 :a p1 :i32 -> :a )
-  var l0 :a
   p0
   p1
-  __c_realloc32 -> l0
-  l0 return
+  __c_realloc32 return
  
 :: L_397
  
@@ -2191,7 +2088,6 @@ fn __c_parse_mode ( p0 :a p1 :a -> :i )
   var l1 :i
   var l2 :i
   var l3 :i
-  var l4 :a
   var l5 :i
   var l6 :i
   var l7 :i
@@ -2311,10 +2207,7 @@ fn __c_fopen ( p0 :a p1 :a -> :a )
   var l0 :a
   var l1 :i
   var l2 :i
-  var l3 :i
-  var l4 :a
   var l5 :i32
-  var l6 :i
   var _locals :bytes 2
  
   0 _locals !
@@ -2327,8 +2220,7 @@ fn __c_fopen ( p0 :a p1 :a -> :a )
  
   p1
   _locals
-  __c_parse_mode -> l3
-  l3 -> l1
+  __c_parse_mode -> l1
   l1 0 < jz L_444
   22 errno !
   $0:a return
@@ -2336,8 +2228,7 @@ fn __c_fopen ( p0 :a p1 :a -> :a )
  
 :: L_444
  
-  __c_alloc_file -> l4
-  l4 -> l0
+  __c_alloc_file -> l0
   l0 $0:a a= jz L_446
   12 errno !
   $0:a return
@@ -2350,8 +2241,7 @@ fn __c_fopen ( p0 :a p1 :a -> :a )
   p0
   l5 i32>i
   l1
-  __c_fsopen -> l6
-  l6 -> l2
+  __c_fsopen -> l2
   l2 0 < jz L_448
   2 errno !
   $0:a return
@@ -2373,8 +2263,6 @@ end
 
 fn __c_fclose ( p0 :a -> :i )
   var l0 :i
-  var l1 :a
-  var l2 :i
   var l3 :i
  
   0 -> l0
@@ -2390,8 +2278,7 @@ fn __c_fclose ( p0 :a -> :i )
  
   p0 2 a+ @ 8 and 0 = jz L_454
   p0 @
-  __c_fsclose -> l2
-  l2 -> l0
+  __c_fsclose -> l0
   0 p0 2 a+ !
   -1 p0 !
  
@@ -2418,7 +2305,6 @@ fn __c_freopen ( p0 :a p1 :a p2 :a -> :a )
   var l0 :a
   var l1 :i
   var l2 :i
-  var l3 :a
  
   p2 $0:a a= jz L_460
   $0:a return
@@ -2443,8 +2329,7 @@ fn __c_freopen ( p0 :a p1 :a p2 :a -> :a )
  
   p0
   p1
-  __c_fopen -> l3
-  l3 -> l0
+  __c_fopen -> l0
   l0 $0:a a= jz L_466
   $0:a return
   jmp L_459
@@ -2468,8 +2353,6 @@ fn __c_fflush ( p0 :a -> :i )
   var l0 :i
   var l1 :i
   var l2 :i
-  var l3 :i
-  var l4 :i
  
   p0 $0:a a= jz L_469
   0 -> l1
@@ -2480,8 +2363,7 @@ fn __c_fflush ( p0 :a -> :i )
   5 -> l2
   __c_files 2 a+ l0 i>i32 dup 2 i32<< i32+ 1 i32<< a32+ @ l2 and l2 = jz L_475
   __c_files l0 i>i32 dup 2 i32<< i32+ 1 i32<< a32+ @
-  __c_fsflush -> l3
-  l3 0 < jz L_478
+  __c_fsflush 0 < jz L_478
   1 __c_files 6 a+ l0 i>i32 dup 2 i32<< i32+ 1 i32<< a32+ !
   -1 -> l1
  
@@ -2507,8 +2389,7 @@ fn __c_fflush ( p0 :a -> :i )
 :: L_481
  
   p0 @
-  __c_fsflush -> l4
-  l4 0 < jz L_483
+  __c_fsflush 0 < jz L_483
   1 p0 6 a+ !
   -1 return
   jmp L_468
@@ -2524,10 +2405,7 @@ end
 
 fn fgetc ( p0 :a -> :i )
   var l0 :i
-  var l1 :a
   var l2 :i
-  var l3 :i
-  var l4 :i
   var _locals :bytes 1
  
   p0 $0:a a<> jz L_488
@@ -2549,8 +2427,7 @@ fn fgetc ( p0 :a -> :i )
 :: L_489
  
   p0 2 a+ @ 8 and jz L_491
-  __c_getchar -> l3
-  l3 return
+  __c_getchar return
   jmp L_485
  
 :: L_491
@@ -2558,8 +2435,7 @@ fn fgetc ( p0 :a -> :i )
   p0 @
   _locals
   1
-  __c_fsread -> l4
-  l4 -> l0
+  __c_fsread -> l0
   l0 0 < jz L_493
   1 p0 6 a+ !
   -1 return
@@ -2582,7 +2458,6 @@ fn fgetc ( p0 :a -> :i )
 end
 
 fn ungetc ( p0 :i p1 :a -> :i )
-  var l0 :a
   var l1 :i
  
   p1 $0:a a<> jz L_501
@@ -2610,7 +2485,6 @@ fn fgets ( p0 :a p1 :i p2 :a -> :a )
   var l0 :i
   var l1 :i
   var l2 :i32
-  var l3 :i
   var l4 :i
  
  
@@ -2629,8 +2503,7 @@ fn fgets ( p0 :a p1 :i p2 :a -> :a )
 :: L_507
  
   p2
-  fgetc -> l3
-  l3 -> l0
+  fgetc -> l0
   l0 -1 = jz L_510
   l1 0 = jz L_509
   $0:a return
@@ -2662,8 +2535,6 @@ fn fgets ( p0 :a p1 :i p2 :a -> :a )
 end
 
 fn fputc ( p0 :i p1 :a -> :i )
-  var l0 :a
-  var l1 :i
   var _locals :bytes 1
  
   p0 _locals i8!
@@ -2688,8 +2559,7 @@ fn fputc ( p0 :i p1 :a -> :i )
   p1 @
   _locals
   1
-  __c_fswrite -> l1
-  l1 1 <> jz L_522
+  __c_fswrite 1 <> jz L_522
   1 p1 6 a+ !
   -1 return
   jmp L_516
@@ -2706,10 +2576,8 @@ end
 fn fputs ( p0 :a p1 :a -> :i )
   var l0 :i32
   var l1 :i32
-  var l2 :i32
   var l3 :a
   var l4 :i
-  var l5 :i32
  
  
   0:i32 -> l1
@@ -2724,8 +2592,7 @@ fn fputs ( p0 :a p1 :a -> :i )
 :: L_525
  
   p0
-  strlen -> l2
-  l2 -> l0
+  strlen -> l0
   p1 2 a+ @ 8 and jz L_528
   jmp L_531
  
@@ -2748,8 +2615,7 @@ fn fputs ( p0 :a p1 :a -> :i )
   1:i32
   l0
   p1
-  __c_fwrite -> l5
-  l5 l0 i32= jz L_534
+  __c_fwrite l0 i32= jz L_534
   0 -> l4
   jmp L_535
  
@@ -2773,14 +2639,11 @@ fn __c_fread ( p0 :a p1 :i32 p2 :i32 p3 :a -> :i32 )
   var l3 :i32
   var l4 :a
   var l5 :i
-  var l6 :i
   var l7 :a
   var l8 :i
   var l9 :i32
   var l10 :i
   var l11 :i
-  var l12 :i
-  var l13 :i
  
  
   0:i32 -> l0
@@ -2821,8 +2684,7 @@ fn __c_fread ( p0 :a p1 :i32 p2 :i32 p3 :a -> :i32 )
  
 :: L_548
  
-  __c_getchar -> l6
-  l6 -> l5
+  __c_getchar -> l5
   l5 -1 = jz L_551
   1 p3 4 a+ !
   jmp L_550
@@ -2860,8 +2722,7 @@ fn __c_fread ( p0 :a p1 :i32 p2 :i32 p3 :a -> :i32 )
   p3 @
   l2
   l10
-  __c_fsread -> l12
-  l12 -> l8
+  __c_fsread -> l8
   l8 0 < jz L_559
   1 p3 6 a+ !
   jmp L_555
@@ -2900,8 +2761,6 @@ fn __c_fwrite ( p0 :a p1 :i32 p2 :i32 p3 :a -> :i32 )
   var l6 :i32
   var l7 :i
   var l8 :i
-  var l9 :i
-  var l10 :i
  
  
   0:i32 -> l0
@@ -2960,8 +2819,7 @@ fn __c_fwrite ( p0 :a p1 :i32 p2 :i32 p3 :a -> :i32 )
   p3 @
   l2
   l7
-  __c_fswrite -> l9
-  l9 -> l5
+  __c_fswrite -> l5
   l5 0 <= jz L_582
   1 p3 6 a+ !
   jmp L_578
@@ -2986,14 +2844,10 @@ end
 
 fn __c_fseek ( p0 :a p1 :i32 p2 :i -> :i )
   var l0 :i32
-  var l1 :a
   var l2 :i
   var l3 :i
   var l4 :i32
-  var l5 :i32
   var l6 :i32
-  var l7 :i32
-  var l8 :i
  
   p0 $0:a a<> jz L_588
   p0 2 a+ @ -> l2
@@ -3016,8 +2870,7 @@ fn __c_fseek ( p0 :a p1 :i32 p2 :i -> :i )
  
   p2 1 = jz L_591
   p0 @
-  __c_fspos32 -> l5
-  l5 -> l4
+  __c_fspos32 -> l4
   l4 0:i32 i32< jz L_593
   -1 return
   jmp L_584
@@ -3033,8 +2886,7 @@ fn __c_fseek ( p0 :a p1 :i32 p2 :i -> :i )
  
   p2 2 = jz L_597
   p0 @
-  __c_fssize32 -> l7
-  l7 -> l6
+  __c_fssize32 -> l6
   l6 0:i32 i32< jz L_599
   -1 return
   jmp L_584
@@ -3067,8 +2919,7 @@ fn __c_fseek ( p0 :a p1 :i32 p2 :i -> :i )
  
   p0 @
   l0
-  __c_fsseek32 -> l8
-  l8 0 < jz L_603
+  __c_fsseek32 0 < jz L_603
   1 p0 6 a+ !
   -1 return
   jmp L_584
@@ -3086,10 +2937,8 @@ end
 
 fn __c_ftell ( p0 :a -> :i32 )
   var l0 :i32
-  var l1 :a
   var l2 :i
   var l3 :i
-  var l4 :i32
  
   p0 $0:a a<> jz L_609
   p0 2 a+ @ -> l2
@@ -3105,8 +2954,7 @@ fn __c_ftell ( p0 :a -> :i32 )
 :: L_606
  
   p0 @
-  __c_fspos32 -> l4
-  l4 -> l0
+  __c_fspos32 -> l0
   l0 0:i32 i32< jz L_610
   -1:i32 return
   jmp L_605
@@ -3193,7 +3041,6 @@ end
 
 fn __c_remove ( p0 :a -> :i )
   var l0 :i32
-  var l1 :i
  
   p0 $0:a a= jz L_629
   -1 return
@@ -3205,8 +3052,7 @@ fn __c_remove ( p0 :a -> :i )
   strlen -> l0
   p0
   l0 i32>i
-  __c_fsdelete -> l1
-  l1 return
+  __c_fsdelete return
  
 :: L_628
  
@@ -3217,7 +3063,6 @@ fn __c_rename ( p0 :a p1 :a -> :i )
   var l0 :i32
   var l1 :i32
   var l2 :i32
-  var l3 :i
  
  
   0:i32 -> l0
@@ -3239,8 +3084,7 @@ fn __c_rename ( p0 :a p1 :a -> :i )
   l1 i32>i
   p1
   l2 i32>i
-  __c_fsrename -> l3
-  l3 return
+  __c_fsrename return
  
 :: L_631
  
@@ -3385,20 +3229,14 @@ fn __c_vformat ( p0 :a p1 :a p2 :a p3 :a )
   var l8 :a
   var l9 :i
   var l10 :a
-  var l11 :a
-  var l12 :i
   var l13 :a
-  var l14 :a
-  var l15 :i
   var l16 :i
   var l17 :a
   var l18 :i
   var l19 :i
   var l20 :a
   var l21 :a
-  var l22 :i
   var l23 :i
-  var l24 :i
   var l25 :i
   var l26 :i
   var l27 :i
@@ -3418,7 +3256,6 @@ fn __c_vformat ( p0 :a p1 :a p2 :a p3 :a )
   var l41 :a
   var l42 :a
   var l43 :i
-  var l44 :i
   var l45 :i
   var l46 :i
   var l47 :i
@@ -3528,8 +3365,7 @@ fn __c_vformat ( p0 :a p1 :a p2 :a p3 :a )
 :: L_685
  
   p2 i8@ 255 and
-  isdigit -> l12
-  l12 0 = jz L_684
+  isdigit 0 = jz L_684
  
 :: L_681
  
@@ -3556,8 +3392,7 @@ fn __c_vformat ( p0 :a p1 :a p2 :a p3 :a )
 :: L_694
  
   p2 i8@ 255 and
-  isdigit -> l15
-  l15 0 = jz L_693
+  isdigit 0 = jz L_693
  
 :: L_690
  
@@ -3805,8 +3640,7 @@ fn __c_vformat ( p0 :a p1 :a p2 :a p3 :a )
   l30
   l31
   l32
-  __c_fmt_uint -> l44
-  l44 -> l26
+  __c_fmt_uint -> l26
  
 :: L_759
  
@@ -3965,17 +3799,11 @@ end
 
 fn fprintf ( p0 :a p1 :a p_va :a -> :i )
   var l0 :a
-  var l1 :i
-  var l2 :a
-  var l3 :i
-  p_va -> l2
-  l2 -> l0
+  p_va -> l0
   p0
   p1
   l0
-  vfprintf -> l3
-  l3 -> l1
-  l1 return
+  vfprintf return
  
 :: L_788
  
@@ -3983,12 +3811,10 @@ fn fprintf ( p0 :a p1 :a p_va :a -> :i )
 end
 
 fn vprintf ( p0 :a p1 :a -> :i )
-  var l0 :i
   __c_iob 10 a+
   p0
   p1
-  vfprintf -> l0
-  l0 return
+  vfprintf return
  
 :: L_789
  
@@ -3997,17 +3823,11 @@ end
 
 fn __c_printf ( p0 :a p_va :a -> :i )
   var l0 :a
-  var l1 :i
-  var l2 :a
-  var l3 :i
-  p_va -> l2
-  l2 -> l0
+  p_va -> l0
   __c_iob 10 a+
   p0
   l0
-  vfprintf -> l3
-  l3 -> l1
-  l1 return
+  vfprintf return
  
 :: L_791
  
@@ -4047,17 +3867,11 @@ end
 
 fn sprintf ( p0 :a p1 :a p_va :a -> :i )
   var l0 :a
-  var l1 :i
-  var l2 :a
-  var l3 :i
-  p_va -> l2
-  l2 -> l0
+  p_va -> l0
   p0
   p1
   l0
-  vsprintf -> l3
-  l3 -> l1
-  l1 return
+  vsprintf return
  
 :: L_801
  
