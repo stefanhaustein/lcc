@@ -37,8 +37,9 @@ static int cur_fn_va_base = 0;
 static int cur_fn_va_max = 0;
 
 #define MAX_SCALAR_LOCALS 100
-#define SCALAR_LOCAL   (-1)
-#define SCALAR_DEMOTED (-2)
+#define SCALAR_NONE    0U
+#define SCALAR_LOCAL   1U
+#define SCALAR_DEMOTED 2U
 
 static Symbol cur_scalars[MAX_SCALAR_LOCALS];
 static int cur_scalar_writes[MAX_SCALAR_LOCALS];
@@ -251,24 +252,24 @@ static void check_scalar_uses(Node n) {
 	if (g == INDIR && n->kids[0] &&
 	    (generic(n->kids[0]->op) == ADDRL || generic(n->kids[0]->op) == ADDRF)) {
 		Symbol s = n->kids[0]->syms[0];
-		if (s->x.offset == SCALAR_LOCAL) {
+		if (s->x.eaddr == SCALAR_LOCAL) {
 			if (!scalar_op_matches(s->type, n->op))
-				s->x.offset = SCALAR_DEMOTED;
+				s->x.eaddr = SCALAR_DEMOTED;
 			return;
 		}
 	}
 	if (g == ASGN && optype(n->op) != B && n->kids[0] &&
 	    (generic(n->kids[0]->op) == ADDRL || generic(n->kids[0]->op) == ADDRF)) {
 		Symbol s = n->kids[0]->syms[0];
-		if (s->x.offset == SCALAR_LOCAL) {
+		if (s->x.eaddr == SCALAR_LOCAL) {
 			if (!scalar_op_matches(s->type, n->op))
-				s->x.offset = SCALAR_DEMOTED;
+				s->x.eaddr = SCALAR_DEMOTED;
 			check_scalar_uses(n->kids[1]);
 			return;
 		}
 	}
-	if ((g == ADDRL || g == ADDRF) && n->syms[0]->x.offset == SCALAR_LOCAL) {
-		n->syms[0]->x.offset = SCALAR_DEMOTED;
+	if ((g == ADDRL || g == ADDRF) && n->syms[0]->x.eaddr == SCALAR_LOCAL) {
+		n->syms[0]->x.eaddr = SCALAR_DEMOTED;
 		return;
 	}
 	check_scalar_uses(n->kids[0]);
@@ -367,12 +368,14 @@ static void I(segment)(int n) {
 }
 
 static void I(address)(Symbol q, Symbol p, long n) {
+	assert(p->x.eaddr == SCALAR_NONE);
 	if (n == 0) {
 		q->x.name = p->x.name;
 	} else {
 		q->x.name = stringf("%s %D a+", ir4_symname(p), n);
 	}
 	q->x.offset = p->x.offset + n;
+	q->x.eaddr = SCALAR_NONE;
 }
 
 static void format_fn_sig(char *out, Symbol f, Symbol params[], Type *proto, int is_va, Type rty) {
@@ -625,7 +628,7 @@ static int is_proto_arg_self_narrow(Symbol lsym, Node rhs) {
 		return 0;
 	{
 		Symbol rsym = r->kids[0]->syms[0];
-		return rsym != lsym && rsym->x.offset == SCALAR_LOCAL &&
+		return rsym != lsym && rsym->x.eaddr == SCALAR_LOCAL &&
 		       strcmp(lsym->x.name, rsym->x.name) == 0;
 	}
 }
@@ -694,7 +697,7 @@ static void emit_node(Node p) {
 		return;
 	case ADDRF:
 	case ADDRL:
-		assert(p->syms[0]->x.offset >= 0);
+		assert(p->syms[0]->x.eaddr == SCALAR_NONE);
 		if (p->syms[0]->x.offset == 0)
 			ir4_printf(" _locals");
 		else
@@ -705,7 +708,7 @@ static void emit_node(Node p) {
 		return;
 	case INDIR:
 		if ((generic(p->kids[0]->op) == ADDRL || generic(p->kids[0]->op) == ADDRF) &&
-		    p->kids[0]->syms[0]->x.offset == SCALAR_LOCAL) {
+		    p->kids[0]->syms[0]->x.eaddr == SCALAR_LOCAL) {
 			ir4_printf(" %s", p->kids[0]->syms[0]->x.name);
 			return;
 		}
@@ -715,7 +718,7 @@ static void emit_node(Node p) {
 	case ASGN: {
 		Node rhs = p->kids[1];
 		if ((generic(p->kids[0]->op) == ADDRL || generic(p->kids[0]->op) == ADDRF) &&
-		    p->kids[0]->syms[0]->x.offset == SCALAR_LOCAL) {
+		    p->kids[0]->syms[0]->x.eaddr == SCALAR_LOCAL) {
 			Symbol lsym = p->kids[0]->syms[0];
 			int sop = ttob(unqual(lsym->type));
 			int sot = optype(sop), sos = opsize(sop);
@@ -726,7 +729,7 @@ static void emit_node(Node p) {
 			}
 			if (!needs_narrow && generic(rhs->op) == INDIR && rhs->kids[0] &&
 			    (generic(rhs->kids[0]->op) == ADDRL || generic(rhs->kids[0]->op) == ADDRF) &&
-			    rhs->kids[0]->syms[0]->x.offset == SCALAR_LOCAL &&
+			    rhs->kids[0]->syms[0]->x.eaddr == SCALAR_LOCAL &&
 			    strcmp(lsym->x.name, rhs->kids[0]->syms[0]->x.name) == 0) {
 				return;
 			}
@@ -1122,7 +1125,7 @@ static void emit_node(Node p) {
 
 static int find_scalar_idx(Symbol s) {
 	int i;
-	if (!s || s->x.offset != SCALAR_LOCAL) return -1;
+	if (!s || s->x.eaddr != SCALAR_LOCAL) return -1;
 	for (i = 0; i < cur_scalar_cnt; i++) {
 		if (cur_scalars[i] == s) return i;
 	}
@@ -1188,7 +1191,7 @@ static Node *find_leftmost_slot(Node *slot, Symbol target, Node expr, int has_ca
 	case INDIR:
 		if (n->kids[0] &&
 		    (generic(n->kids[0]->op) == ADDRL || generic(n->kids[0]->op) == ADDRF) &&
-		    n->kids[0]->syms[0]->x.offset == SCALAR_LOCAL)
+		    n->kids[0]->syms[0]->x.eaddr == SCALAR_LOCAL)
 			return NULL;
 		return find_leftmost_slot(&n->kids[0], target, expr, has_call);
 	case BCOM:
@@ -1290,7 +1293,7 @@ static int node_writes_scalar(Node n, Symbol s) {
 	if (generic(n->op) == ASGN && optype(n->op) != B && n->kids[0] &&
 	    (generic(n->kids[0]->op) == ADDRL || generic(n->kids[0]->op) == ADDRF)) {
 		Symbol lhs = n->kids[0]->syms[0];
-		if (lhs->x.offset == SCALAR_LOCAL && strcmp(lhs->x.name, s->x.name) == 0)
+		if (lhs->x.eaddr == SCALAR_LOCAL && strcmp(lhs->x.name, s->x.name) == 0)
 			return 1;
 	}
 	return node_writes_scalar(n->kids[0], s) || node_writes_scalar(n->kids[1], s);
@@ -1396,7 +1399,7 @@ static int try_elim_scalar_copy(Code cp, Node *pp) {
 	if (generic(src_addr_op) != ADDRL && generic(src_addr_op) != ADDRF)
 		return 0;
 	s = expr->kids[0]->syms[0];
-	if (s->x.offset != SCALAR_LOCAL || s == t || strcmp(s->x.name, t->x.name) == 0)
+	if (s->x.eaddr != SCALAR_LOCAL || s == t || strcmp(s->x.name, t->x.name) == 0)
 		return 0;
 	if (!scalar_same_type(t, s))
 		return 0;
@@ -1468,7 +1471,7 @@ static int try_coalesce_join_copy(Code cp, Node *pp) {
 	if (generic(q->kids[0]->op) != ADDRL && generic(q->kids[0]->op) != ADDRF)
 		return 0;
 	dst = q->kids[0]->syms[0];
-	if (dst->x.offset != SCALAR_LOCAL)
+	if (dst->x.eaddr != SCALAR_LOCAL)
 		return 0;
 	if (!rhs || generic(rhs->op) != INDIR || !rhs->kids[0] ||
 	    generic(rhs->kids[0]->op) != ADDRL)
@@ -1743,13 +1746,15 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 		if (param_types_compat(caller[i]->type, callee[i]->type) &&
 		    !caller[i]->addressed && !callee[i]->addressed &&
 		    cur_param_cnt <= MAX_SCALAR_LOCALS) {
-			caller[i]->x.offset = callee[i]->x.offset = SCALAR_LOCAL;
+			caller[i]->x.eaddr = callee[i]->x.eaddr = SCALAR_LOCAL;
+			caller[i]->x.offset = callee[i]->x.offset = 0;
 			caller[i]->x.name = callee[i]->x.name = stringf("p%d", i);
 		} else {
 			int sz = caller[i]->type->size;
 			int al = caller[i]->type->align;
 			if (al < 1) al = 1;
 			offset = roundup(offset, al);
+			caller[i]->x.eaddr = callee[i]->x.eaddr = SCALAR_NONE;
 			caller[i]->x.offset = callee[i]->x.offset = offset;
 			caller[i]->x.name = callee[i]->x.name = stringf("%d", offset);
 			offset += sz;
@@ -1763,11 +1768,12 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 	if (offset > maxoffset)
 		maxoffset = offset;
 	for (i = 0; caller[i] && callee[i]; i++) {
-		if (caller[i]->x.offset == SCALAR_DEMOTED || callee[i]->x.offset == SCALAR_DEMOTED) {
+		if (caller[i]->x.eaddr == SCALAR_DEMOTED || callee[i]->x.eaddr == SCALAR_DEMOTED) {
 			int sz = caller[i]->type->size;
 			int al = caller[i]->type->align;
 			if (al < 1) al = 1;
 			maxoffset = roundup(maxoffset, al);
+			caller[i]->x.eaddr = callee[i]->x.eaddr = SCALAR_NONE;
 			caller[i]->x.offset = callee[i]->x.offset = maxoffset;
 			caller[i]->x.name = callee[i]->x.name = stringf("%d", maxoffset);
 			maxoffset += sz;
@@ -1775,10 +1781,11 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 	}
 	for (i = 0; i < cur_scalar_cnt; i++) {
 		Symbol s = cur_scalars[i];
-		if (s->x.offset == SCALAR_DEMOTED) {
+		if (s->x.eaddr == SCALAR_DEMOTED) {
 			int al = s->type->align;
 			if (al < 1) al = 1;
 			maxoffset = roundup(maxoffset, al);
+			s->x.eaddr = SCALAR_NONE;
 			s->x.offset = maxoffset;
 			s->x.name = stringf("%d", maxoffset);
 			maxoffset += s->type->size;
@@ -1827,7 +1834,7 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 	}
 	for (i = 0; i < cur_scalar_cnt; i++) {
 		Symbol s = cur_scalars[i];
-		if (s->x.offset == SCALAR_LOCAL &&
+		if (s->x.eaddr == SCALAR_LOCAL &&
 		    (cur_scalar_writes[i] > 0 || cur_scalar_reads[i] > 0))
 			sb_printf(&code_buf, "  var %s %s\n", s->x.name, ir4_type_str(s->type));
 	}
@@ -1835,7 +1842,7 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 		sb_printf(&code_buf, "  var _locals :bytes %d\n", total_locals);
 	}
 	for (i = 0; caller[i] && callee[i]; i++) {
-		if (callee[i]->x.offset >= 0) {
+		if (callee[i]->x.eaddr == SCALAR_NONE) {
 			int op = ttob(caller[i]->type);
 			int off = callee[i]->x.offset;
 			if (off == 0)
@@ -1894,7 +1901,8 @@ static void I(import)(Symbol p) {
 static void I(local)(Symbol p) {
 	if (!p->addressed && p->sclass != STATIC && is_native_scalar(p->type) &&
 	    cur_param_cnt + cur_scalar_cnt < MAX_SCALAR_LOCALS) {
-		p->x.offset = SCALAR_LOCAL;
+		p->x.eaddr = SCALAR_LOCAL;
+		p->x.offset = 0;
 		p->x.name = stringf("l%d", cur_scalar_cnt);
 		cur_scalars[cur_scalar_cnt++] = p;
 		return;
@@ -1904,6 +1912,7 @@ static void I(local)(Symbol p) {
 		if (al < 1) al = 1;
 		offset = roundup(offset, al);
 		p->x.name = stringf("%d", offset);
+		p->x.eaddr = SCALAR_NONE;
 		p->x.offset = offset;
 		offset += p->type->size;
 	}

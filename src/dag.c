@@ -625,6 +625,23 @@ static Node prune(Node forest) {
 	assert(*tail == NULL);
 	return forest;
 }
+static int is_cheap_cnst(Node p) {
+	int ot;
+	if (generic(p->op) != CNST)
+		return 0;
+	ot = optype(p->op);
+	if (ot == I) {
+		long v = p->syms[0]->u.c.v.i;
+		return v >= -32768L && v <= 32767L;
+	}
+	if (ot == U) {
+		unsigned long v = p->syms[0]->u.c.v.u;
+		return v <= 65535UL;
+	}
+	if (ot == P)
+		return p->syms[0]->u.c.v.p == 0;
+	return 0;
+}
 static Node visit(Node p, int listed) {
 	if (p)
 		if (p->syms[2])
@@ -635,7 +652,8 @@ static Node visit(Node p, int listed) {
 			p->kids[1] = visit(p->kids[1], 0);
 		}
 
-		else if (specific(p->op) == ADDRL+P || specific(p->op) == ADDRF+P) {
+		else if (specific(p->op) == ADDRL+P || specific(p->op) == ADDRF+P
+		||       is_cheap_cnst(p)) {
 			assert(!listed);
 			p = newnode(p->op, NULL, NULL, p->syms[0]);
 			p->count = 1;
