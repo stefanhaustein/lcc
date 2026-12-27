@@ -189,10 +189,22 @@ static int is_native_scalar(Type ty) {
 	if (ot == P) return 1;
 	if (ot == F) return IR->floatmetric.size == IR->doublemetric.size;
 	if (ot == I || ot == U) {
-		if (os == word_bytes) return 1;
+		if (os <= word_bytes) return 1;
 		if (word_bytes == 2 && os == 4) return 1;
 	}
 	return 0;
+}
+
+static int param_types_compat(Type cty, Type aty) {
+	int cop, aop, cot, aot;
+	if (cty == aty) return is_native_scalar(cty);
+	if (!is_native_scalar(cty) || !is_native_scalar(aty)) return 0;
+	cop = ttob(unqual(cty));
+	aop = ttob(unqual(aty));
+	cot = optype(cop);
+	aot = optype(aop);
+	return (cot == I || cot == U) && (aot == I || aot == U) &&
+	       opsize(cop) == word_bytes && opsize(aop) < word_bytes;
 }
 
 static int scalar_op_matches(Type ty, int op) {
@@ -201,7 +213,31 @@ static int scalar_op_matches(Type ty, int op) {
 	int ot = optype(op), os = opsize(op);
 	if (sos != os) return 0;
 	if (sot == ot) return 1;
-	if ((sot == I || sot == U) && (ot == I || ot == U)) return 1;
+	if (sos >= word_bytes && (sot == I || sot == U) && (ot == I || ot == U)) return 1;
+	return 0;
+}
+
+static int rhs_already_narrowed(Node rhs, int sot, int sos) {
+	int g = generic(rhs->op);
+	int rot = optype(rhs->op);
+	int ros = opsize(rhs->op);
+	if (g == CNST) {
+		if (sot == U) {
+			unsigned long maxv = (sos == 1) ? 0xFFUL : 0xFFFFUL;
+			if (rot == U) return (unsigned long)rhs->syms[0]->u.c.v.u <= maxv;
+			if (rot == I) return rhs->syms[0]->u.c.v.i >= 0 &&
+			                     (unsigned long)rhs->syms[0]->u.c.v.i <= maxv;
+		} else {
+			long minv = (sos == 1) ? -128L : -32768L;
+			long maxv = (sos == 1) ? 127L : 32767L;
+			if (rot == I) return rhs->syms[0]->u.c.v.i >= minv &&
+			                     rhs->syms[0]->u.c.v.i <= maxv;
+			if (rot == U) return (unsigned long)rhs->syms[0]->u.c.v.u <= (unsigned long)maxv;
+		}
+		return 0;
+	}
+	if ((g == CVI || g == CVU || g == INDIR) && rot == sot && ros == sos)
+		return 1;
 	return 0;
 }
 
@@ -511,6 +547,13 @@ static int is_ptr_or_null_cnst(Node n) {
 	return 0;
 }
 
+static int is_int_zero(Node n) {
+	if (!n || generic(n->op) != CNST) return 0;
+	if (optype(n->op) == I) return n->syms[0]->u.c.v.i == 0;
+	if (optype(n->op) == U) return n->syms[0]->u.c.v.u == 0;
+	return 0;
+}
+
 static void emit_as_ptr(Node n) {
 	if (generic(n->op) == CVP) {
 		emit_node(n->kids[0]);
@@ -613,8 +656,21 @@ static void emit_node(Node p) {
 		Node rhs = p->kids[1];
 		if ((generic(p->kids[0]->op) == ADDRL || generic(p->kids[0]->op) == ADDRF) &&
 		    p->kids[0]->syms[0]->x.offset == SCALAR_LOCAL) {
+			Symbol lsym = p->kids[0]->syms[0];
+			int sop = ttob(unqual(lsym->type));
+			int sot = optype(sop), sos = opsize(sop);
+			int needs_narrow = ((sot == I || sot == U) && sos < word_bytes &&
+			                    !rhs_already_narrowed(rhs, sot, sos));
+			if (!needs_narrow && generic(rhs->op) == INDIR && rhs->kids[0] &&
+			    (generic(rhs->kids[0]->op) == ADDRL || generic(rhs->kids[0]->op) == ADDRF) &&
+			    rhs->kids[0]->syms[0]->x.offset == SCALAR_LOCAL &&
+			    strcmp(lsym->x.name, rhs->kids[0]->syms[0]->x.name) == 0) {
+				return;
+			}
 			emit_node(rhs);
-			ir4_printf(" -> %s", p->kids[0]->syms[0]->x.name);
+			if (needs_narrow)
+				emit_int_narrow(sot, sos);
+			ir4_printf(" -> %s", lsym->x.name);
 			return;
 		}
 		if ((ot == I || ot == U) && os < word_bytes &&
@@ -758,7 +814,8 @@ static void emit_node(Node p) {
 		} else {
 			if (!is_i32_op(op) && word_bytes == 2 && opsize(p->kids[0]->op) == 4)
 				ir4_printf(" i32>i");
-			if ((ot == I || ot == U) && os < word_bytes)
+			if ((ot == I || ot == U) && os < word_bytes &&
+			    (is_i32_op(p->kids[0]->op) || !rhs_already_narrowed(p->kids[0], ot, os)))
 				emit_int_narrow(ot, os);
 		}
 		return;
@@ -777,7 +834,8 @@ static void emit_node(Node p) {
 		} else {
 			if (!is_i32_op(op) && word_bytes == 2 && opsize(p->kids[0]->op) == 4)
 				ir4_printf(" i32>i");
-			if ((ot == I || ot == U) && os < word_bytes)
+			if ((ot == I || ot == U) && os < word_bytes &&
+			    (is_i32_op(p->kids[0]->op) || !rhs_already_narrowed(p->kids[0], ot, os)))
 				emit_int_narrow(ot, os);
 		}
 		return;
@@ -948,40 +1006,52 @@ static void emit_node(Node p) {
 		     is_ptr_or_null_cnst(p->kids[0]) && is_ptr_or_null_cnst(p->kids[1]))) {
 			emit_as_ptr(p->kids[0]);
 			emit_as_ptr(p->kids[1]);
-			if (g == EQ) ir4_printf(" a=");
-			else if (g == NE) ir4_printf(" a<>");
-			else if (g == LT) ir4_printf(" a<");
-			else if (g == GT) ir4_printf(" a>");
-			else if (g == LE) ir4_printf(" a> 0 =");
-			else if (g == GE) ir4_printf(" a< 0 =");
-			ir4_printf(" 0 = jz %s", ir4_symname(p->syms[0]));
+			if (g == EQ) ir4_printf(" a<> jz %s", ir4_symname(p->syms[0]));
+			else if (g == NE) ir4_printf(" a= jz %s", ir4_symname(p->syms[0]));
+			else if (g == LE) ir4_printf(" a> jz %s", ir4_symname(p->syms[0]));
+			else if (g == GE) ir4_printf(" a< jz %s", ir4_symname(p->syms[0]));
+			else if (g == LT) ir4_printf(" a< 0 = jz %s", ir4_symname(p->syms[0]));
+			else if (g == GT) ir4_printf(" a> 0 = jz %s", ir4_symname(p->syms[0]));
 			return;
+		}
+		if (ot != F && !is_i32_op(op) && g == EQ) {
+			if (is_int_zero(p->kids[1])) {
+				emit_node(p->kids[0]);
+				ir4_printf(" jz %s", ir4_symname(p->syms[0]));
+				return;
+			}
+			if (is_int_zero(p->kids[0])) {
+				emit_node(p->kids[1]);
+				ir4_printf(" jz %s", ir4_symname(p->syms[0]));
+				return;
+			}
 		}
 		emit_node(p->kids[0]);
 		emit_node(p->kids[1]);
 		if (ot == F) {
-			if (g == EQ) ir4_printf(" f=");
-			else if (g == NE) ir4_printf(" f<>");
-			else if (g == LT) ir4_printf(" f<");
-			else if (g == GT) ir4_printf(" f>");
-			else if (g == LE) ir4_printf(" f> 0 =");
-			else if (g == GE) ir4_printf(" f< 0 =");
+			if (g == EQ) ir4_printf(" f<> jz %s", ir4_symname(p->syms[0]));
+			else if (g == NE) ir4_printf(" f= jz %s", ir4_symname(p->syms[0]));
+			else if (g == LE) ir4_printf(" f> jz %s", ir4_symname(p->syms[0]));
+			else if (g == GE) ir4_printf(" f< jz %s", ir4_symname(p->syms[0]));
+			else if (g == LT) ir4_printf(" f< 0 = jz %s", ir4_symname(p->syms[0]));
+			else if (g == GT) ir4_printf(" f> 0 = jz %s", ir4_symname(p->syms[0]));
+			return;
 		} else if (is_i32_op(op)) {
-			if (g == EQ) ir4_printf(" i32=");
-			else if (g == NE) ir4_printf(" i32<>");
-			else if (g == LT) ir4_printf(ot == U ? " u32<" : " i32<");
-			else if (g == GT) ir4_printf(ot == U ? " u32>" : " i32>");
-			else if (g == LE) ir4_printf(ot == U ? " u32<=" : " i32<=");
-			else if (g == GE) ir4_printf(ot == U ? " u32>=" : " i32>=");
+			if (g == EQ) ir4_printf(" i32<>");
+			else if (g == NE) ir4_printf(" i32=");
+			else if (g == LT) ir4_printf(ot == U ? " u32>=" : " i32>=");
+			else if (g == GT) ir4_printf(ot == U ? " u32<=" : " i32<=");
+			else if (g == LE) ir4_printf(ot == U ? " u32>" : " i32>");
+			else if (g == GE) ir4_printf(ot == U ? " u32<" : " i32<");
 		} else {
-			if (g == EQ) ir4_printf(" =");
-			else if (g == NE) ir4_printf(" <>");
-			else if (g == LT) ir4_printf(ot == U ? " u<" : " <");
-			else if (g == GT) ir4_printf(ot == U ? " u>" : " >");
-			else if (g == LE) ir4_printf(ot == U ? " u<=" : " <=");
-			else if (g == GE) ir4_printf(ot == U ? " u>=" : " >=");
+			if (g == EQ) ir4_printf(" <>");
+			else if (g == NE) ir4_printf(" =");
+			else if (g == LT) ir4_printf(ot == U ? " u>=" : " >=");
+			else if (g == GT) ir4_printf(ot == U ? " u<=" : " <=");
+			else if (g == LE) ir4_printf(ot == U ? " u>" : " >");
+			else if (g == GE) ir4_printf(ot == U ? " u<" : " <");
 		}
-		ir4_printf(" 0 = jz %s", ir4_symname(p->syms[0]));
+		ir4_printf(" jz %s", ir4_symname(p->syms[0]));
 		return;
 	}
 	assert(0);
@@ -1019,9 +1089,8 @@ static void I(function)(Symbol f, Symbol caller[], Symbol callee[], int ncalls) 
 	cur_fn_is_va = is_va;
 	for (i = 0; caller[i] && callee[i]; i++) {
 		cur_param_cnt = i + 1;
-		if (caller[i]->type == callee[i]->type &&
+		if (param_types_compat(caller[i]->type, callee[i]->type) &&
 		    !caller[i]->addressed && !callee[i]->addressed &&
-		    is_native_scalar(caller[i]->type) &&
 		    cur_param_cnt <= MAX_SCALAR_LOCALS) {
 			caller[i]->x.offset = callee[i]->x.offset = SCALAR_LOCAL;
 			caller[i]->x.name = callee[i]->x.name = stringf("p%d", i);
